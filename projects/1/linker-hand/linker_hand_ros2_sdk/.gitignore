@@ -1,0 +1,16 @@
+# 忽略 ROS 2 编译与缓存目录
+build/
+install/
+log/
+
+# 忽略 Python 缓存
+__pycache__/
+*.py[cod]
+
+# 忽略手套本地自动生成的标定文件
+hand_calibration_*.json
+
+# 忽略所有 ROS 2 Bag 录制数据
+lotus_bag_*/
+*.db3
+metadata.yaml

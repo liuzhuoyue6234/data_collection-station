@@ -1,0 +1,7 @@
+name: viz
+class: VizModule
+description: 按「显示」勾选把传感器数据流转发到 /viz/...（降帧）；关掉则退订，不占带宽。
+depends_on: [sensors, ros_gateway]
+actions:
+  viz.set_stream: 勾选 / 取消显示一个传感器数据流 stream=<传感器>.<流>，display=true/false
+  viz.set_defaults: 按默认规则重置显示勾选（相机 color + 雷达 points）

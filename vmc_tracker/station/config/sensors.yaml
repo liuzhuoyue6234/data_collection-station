@@ -1,0 +1,119 @@
+# 传感器目录（STATION_DESIGN.md 10.1）。P0 只用「启用」开关。
+#
+#   service      哪个服务带起它
+#   launch_arg   P0 随 bringup 一起起的传感器：对应 bringup_vmc_devices.launch.py 的 enable_* 参数
+#   required     true 的不能关
+#   group        同组传感器一起开关（手套和两只手由同一套服务带起，不能单独关）
+#   device       自检怎么确认设备在：
+#                  usb        按 vid[:pid] 和可选序列号找 USB 设备
+#                  realsense  rs-enumerate-devices 列出的序列号
+#                  ping       主机能 ping 通
+#                  udp_listen 在 host:port 上听 timeout_s，收到任意包就算在
+#                  serial     串口存在并且能打开（路径来自 hands.yaml）
+#                  glove      手套探测（由 glove 模块按 UDP / UART 做）
+#                missing_level: 设备不在时的级别，默认 error
+#   streams      数据流：话题和期望频率（运行中按频率判断是否偏低；不写 hz 的只看有没有）。
+#                运行监测只订阅一个话题：有 monitor 用它，否则优先 camera_info（体积小），再否则第一个；
+#                monitor: false 的不做运行监测（事件类话题，平时本来就没消息）。
+#                每个数据流也是录制的勾选单位（STATION_DESIGN.md 10.2、12；预设在 config/profiles/）。
+
+arms:
+  label: 天机双臂
+  service: arm_stack
+  required: true
+  device: { kind: ping, host: 192.168.10.190 }
+  streams:
+    joints:  { topics: [/joint_states, /left/joint_states], hz: 100 }
+    command: { topics: [/arm_target_q, /left/arm_target_q] }
+    enabled: { topics: [/arm_enabled, /left/arm_enabled], monitor: false }
+
+mocap:
+  label: SlimeVR 动捕
+  service: slimevr_server
+  required: true
+  # 追踪器也可能走 WiFi，接收器不在只给警告。
+  device: { kind: usb, vid: "1209", pid: "7690", label: SlimeNRF 接收器, missing_level: warn }
+  streams:
+    bones:  { topics: [/slimevr/bone/Chest, /slimevr/bone/LeftUpperArm, /slimevr/bone/RightUpperArm,
+                       /slimevr/bone/LeftLowerArm, /slimevr/bone/RightLowerArm,
+                       /slimevr/bone/LeftHand, /slimevr/bone/RightHand], hz: 10 }
+    ik:     { topics: [/slimevr/joint_states_raw, /slimevr/ik_target/Left, /slimevr/ik_target/Right], hz: 30 }
+    events: { topics: [/slimevr/teleop_cmd, /slimevr/teleop_enable, /slimevr/teleop_state,
+                       /slimevr/mocap_alarm, /slimevr/speed_alarm], monitor: false }
+    diag:   { topics: [/slimevr/human_dirs, /slimevr/teleop_status], hz: 30, monitor: /slimevr/human_dirs }
+
+head_camera:
+  label: 头部 Orbbec
+  service: arm_stack
+  launch_arg: enable_orbbec
+  device: { kind: usb, vid: "2bc5", label: Orbbec Gemini 335Lg }
+  streams:
+    color: { topics: [/head_camera/color/image_raw/compressed, /head_camera/color/camera_info], hz: 30 }
+    depth: { topics: [/head_camera/depth/image_raw/compressedDepth, /head_camera/depth/camera_info], hz: 30 }
+
+left_wrist_camera:
+  label: 左腕 RealSense
+  service: arm_stack
+  launch_arg: enable_realsense
+  device: { kind: realsense, serial: "348122075076" }
+  streams:
+    # 驱动关 RGB，只开双路红外（Foxglove / 录制按 infra1、infra2 勾选）。
+    infra1: { topics: [/wrist_camera/wrist_camera/infra1/image_rect_raw/compressed,
+                       /wrist_camera/wrist_camera/infra1/camera_info], hz: 30 }
+    infra2: { topics: [/wrist_camera/wrist_camera/infra2/image_rect_raw/compressed,
+                       /wrist_camera/wrist_camera/infra2/camera_info], hz: 30 }
+    depth: { topics: [/wrist_camera/wrist_camera/depth/image_rect_raw/compressedDepth,
+                      /wrist_camera/wrist_camera/depth/camera_info,
+                      /wrist_camera/wrist_camera/extrinsics/depth_to_infra1], hz: 30 }
+
+right_wrist_camera:
+  label: 右腕 RealSense
+  service: arm_stack
+  launch_arg: enable_right_wrist_realsense
+  device: { kind: realsense, serial: "348122070772" }
+  streams:
+    infra1: { topics: [/right_wrist_camera/right_wrist_camera/infra1/image_rect_raw/compressed,
+                       /right_wrist_camera/right_wrist_camera/infra1/camera_info], hz: 30 }
+    infra2: { topics: [/right_wrist_camera/right_wrist_camera/infra2/image_rect_raw/compressed,
+                       /right_wrist_camera/right_wrist_camera/infra2/camera_info], hz: 30 }
+    depth: { topics: [/right_wrist_camera/right_wrist_camera/depth/image_rect_raw/compressedDepth,
+                      /right_wrist_camera/right_wrist_camera/depth/camera_info,
+                      /right_wrist_camera/right_wrist_camera/extrinsics/depth_to_infra1], hz: 30 }
+
+lidar:
+  label: RoboSense Airy
+  service: arm_stack
+  launch_arg: enable_lidar
+  device: { kind: udp_listen, host: 192.168.110.10, port: 7788, timeout_s: 1.5 }
+  streams:
+    points:  { topics: [/LIDAR/POINTS], hz: 10 }
+    packets: { topics: [/rslidar_packets] }
+
+inspire_hand:
+  label: 因时手（左臂）
+  service: glove_teleop
+  group: hands
+  # 未插时不挡手套遥操（脚本回退仿真 / 单侧 Linker）；自检只警告
+  device: { kind: serial, path: "${hands.inspire.serial}", missing_level: warn }
+  streams:
+    command: { topics: [/cb_left_hand_control_cmd], hz: 45 }
+
+linker_hand:
+  label: 灵心巧手 Linker（右臂）
+  service: linker_driver
+  group: hands
+  device: { kind: serial, path: "${hands.linker.serial}" }
+  streams:
+    command: { topics: [/cb_right_hand_control_cmd], hz: 30 }
+    state:   { topics: [/cb_right_hand_state] }
+    info:    { topics: [/cb_right_hand_info], monitor: false }
+
+gloves:
+  label: 遥操手套
+  service: glove_teleop
+  group: hands
+  device: { kind: glove }
+  # 遥操脚本发的原始 ADC（STATION_DESIGN.md 8.6）。left / right 是脚本通道：左 = 因时、右 = Linker。
+  streams:
+    left:  { topics: [/glove/left/adc, /glove/left/status], monitor: /glove/left/adc }
+    right: { topics: [/glove/right/adc, /glove/right/status], monitor: /glove/right/adc }

@@ -1,0 +1,10 @@
+Architecture: amd64
+Depends: libusb-1.0-0-dev
+Description: A Lightweight C++ SDK for Wujihand
+Homepage: https://github.com/wuji-technology/wujihandcpp
+Maintainer: Wuji Technology <support@pan-motor.com>
+Package: wujihandcpp
+Priority: optional
+Section: libs
+Version: 1.8.0
+Installed-Size: 2242

@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>遥操作虚拟现实系统</title>
+    <style>
+        :root {
+            --primary-cyan: #00f3ff;
+            --primary-blue: #0066ff;
+            --bg-dark: #020b14;
+            --bg-panel: rgba(2, 18, 36, 0.7);
+        }
+        
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            font-family: 'Inter', 'Segoe UI', sans-serif;
+            background-color: var(--bg-dark);
+            color: #ffffff;
+            overflow: hidden;
+        }
+
+        .grid-bg {
+            position: absolute;
+            bottom: -20%;
+            left: -50%;
+            width: 200%;
+            height: 80%;
+            background-image: 
+                linear-gradient(rgba(0, 243, 255, 0.15) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 243, 255, 0.15) 1px, transparent 1px);
+            background-size: 50px 50px;
+            transform: perspective(600px) rotateX(60deg);
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .container {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100%;
+            padding: 40px;
+            box-sizing: border-box;
+        }
+
+        .header {
+            text-align: center;
+            margin-top: 10px;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 600;
+            letter-spacing: 4px;
+            margin: 0;
+            text-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+        }
+
+        .main-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            max-width: 1400px;
+            flex: 1;
+        }
+
+        .center-model {
+            flex: 2;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        .center-model img {
+            max-width: 85%;
+            max-height: 60vh;
+            filter: drop-shadow(0 0 25px rgba(0, 243, 255, 0.4));
+            animation: float 4s ease-in-out infinite;
+            mix-blend-mode: screen; 
+            border-radius: 20px;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-15px); }
+            100% { transform: translateY(0px); }
+        }
+
+        /* Panels Container */
+        .action-panel-wrapper {
+            flex: 1;
+            display: flex;
+            justify-content: flex-end;
+            position: relative;
+        }
+
+        .action-panel {
+            display: none; /* Controlled by JS */
+            flex-direction: column;
+            gap: 20px;
+            align-items: flex-end;
+            animation: slideIn 0.3s ease-out forwards;
+        }
+        
+        .action-panel.active {
+            display: flex;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        /* Controls / Inputs */
+        .cyber-select {
+            background: rgba(0, 102, 255, 0.1);
+            border: 1px solid var(--primary-cyan);
+            color: var(--primary-cyan);
+            padding: 10px 15px;
+            font-size: 1rem;
+            width: 320px;
+            margin-bottom: 10px;
+            outline: none;
+            box-shadow: inset 0 0 10px rgba(0, 243, 255, 0.1);
+            backdrop-filter: blur(5px);
+            font-family: inherit;
+        }
+        
+        .cyber-select option {
+            background: var(--bg-dark);
+            color: var(--primary-cyan);
+        }
+
+        .cyber-label {
+            color: #a0b0c0;
+            font-size: 0.9rem;
+            width: 320px;
+            text-align: left;
+            margin-bottom: 5px;
+        }
+
+        .cyber-btn {
+            position: relative;
+            background: rgba(0, 102, 255, 0.15);
+            color: white;
+            border: 1px solid var(--primary-cyan);
+            padding: 12px 30px;
+            cursor: pointer;
+            outline: none;
+            width: 320px;
+            text-align: left;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.15);
+            clip-path: polygon(8% 0, 100% 0, 100% 50%, 92% 100%, 0 100%, 0 50%);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .cyber-btn.back-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: #666;
+            margin-top: 10px;
+            padding: 10px 30px;
+        }
+        
+        .cyber-btn.back-btn .cn-text {
+            color: #ccc;
+        }
+
+        .cyber-btn::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: 4px;
+            background-color: var(--primary-cyan);
+            transition: width 0.3s ease;
+        }
+
+        .cyber-btn.back-btn::before {
+            background-color: #666;
+        }
+
+        .cyber-btn:hover {
+            background: rgba(0, 243, 255, 0.15);
+            box-shadow: 0 0 25px rgba(0, 243, 255, 0.4);
+        }
+
+        .cyber-btn.back-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.2);
+        }
+        
+        .cyber-btn:hover::before {
+            width: 100%;
+            opacity: 0.1;
+        }
+
+        .cyber-btn .en-text {
+            font-size: 0.75rem;
+            color: var(--primary-cyan);
+            margin-bottom: 5px;
+            z-index: 2;
+            letter-spacing: 1px;
+        }
+
+        .cyber-btn.back-btn .en-text {
+            color: #888;
+        }
+
+        .cyber-btn .cn-text {
+            font-size: 1.2rem;
+            font-weight: 600;
+            z-index: 2;
+            text-shadow: 0 0 5px rgba(255,255,255,0.5);
+        }
+        
+        /* Calibration Steps Styles */
+        .calib-step {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            color: #666;
+            transition: all 0.3s ease;
+            width: 320px;
+            justify-content: space-between;
+        }
+
+        .calib-step.active {
+            color: var(--primary-cyan);
+        }
+
+        .calib-step.done {
+            color: #fff;
+        }
+
+        .step-icon {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 2px solid #666;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 12px;
+            flex-shrink: 0;
+        }
+
+        .calib-step.active .step-icon {
+            border-color: var(--primary-cyan);
+            box-shadow: 0 0 10px var(--primary-cyan);
+            background: rgba(0, 243, 255, 0.2);
+        }
+
+        .calib-step.done .step-icon {
+            border-color: var(--primary-cyan);
+            background: var(--primary-cyan);
+            color: #000;
+        }
+
+        .step-text {
+            flex-grow: 1;
+            font-size: 0.9rem;
+        }
+
+        /* Business Row Styles */
+        .business-row {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .business-row .cyber-btn {
+            margin-bottom: 0;
+            flex-grow: 1;
+        }
+        .cyber-stop-btn {
+            width: 50px;
+            flex-shrink: 0;
+            background: rgba(255, 51, 102, 0.05);
+            border: 1px solid #ff3366;
+            color: #ff3366;
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            clip-path: polygon(25% 0, 100% 0, 100% 75%, 75% 100%, 0 100%, 0 25%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .cyber-stop-btn:hover {
+            background: rgba(255, 51, 102, 0.8);
+            color: #fff;
+            box-shadow: 0 0 15px rgba(255, 51, 102, 0.6);
+        }
+        
+        /* Toast Notification */
+        #toast {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: rgba(0, 243, 255, 0.9);
+            color: #000;
+            text-align: center;
+            border-radius: 5px;
+            padding: 16px;
+            position: fixed;
+            z-index: 100;
+            left: 50%;
+            bottom: 30px;
+            font-size: 17px;
+            transform: translateX(-50%);
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.5);
+            font-weight: bold;
+        }
+
+        #toast.show {
+            visibility: visible;
+            animation: fadein 0.5s, fadeout 0.5s 2.5s;
+        }
+
+        @keyframes fadein {
+            from {bottom: 0; opacity: 0;}
+            to {bottom: 30px; opacity: 1;}
+        }
+
+        @keyframes fadeout {
+            from {bottom: 30px; opacity: 1;}
+            to {bottom: 0; opacity: 0;}
+        }
+
+        /* Hardware Monitor Panel Styles */
+        .hardware-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            max-height: 50vh;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+
+        .hardware-grid::-webkit-scrollbar {
+            width: 5px;
+        }
+        .hardware-grid::-webkit-scrollbar-thumb {
+            background: var(--primary-cyan);
+            border-radius: 5px;
+        }
+
+        .joint-card {
+            background: rgba(0, 243, 255, 0.05);
+            border: 1px solid rgba(0, 243, 255, 0.2);
+            padding: 10px;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .joint-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .joint-name {
+            font-size: 0.85rem;
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .joint-channel {
+            font-size: 0.7rem;
+            color: var(--primary-cyan);
+            background: rgba(0, 243, 255, 0.1);
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        .joint-bar-container {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .joint-bar {
+            height: 100%;
+            width: 50%;
+            background: var(--primary-cyan);
+            box-shadow: 0 0 10px var(--primary-cyan);
+            transition: width 0.3s ease;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="grid-bg"></div>
+
+    <div class="container">
+        <div class="header">
+            <h1>遥操作孪生系统</h1>
+            <p>Hand Teleoperation Digital Twin System</p>
+        </div>
+
+        <div class="main-content">
+            <div class="center-model">
+                <img id="main-hand-image" src="/media/open_hand_1789632050087.jpg" alt="3D Wireframe Hand" onerror="this.src='/static/wireframe_hand.jpg';" style="touch-action: none; cursor: grab;">
+            </div>
+
+            <!-- Dynamic Action Panels -->
+            <div class="action-panel-wrapper">
+                
+                <!-- 1. MAIN MENU -->
+                <div id="panel-main" class="action-panel active">
+                    <div class="business-row">
+                        <button class="cyber-btn" onclick="prepareSdk()">
+                            <span class="en-text">Step 1: Launch SDK</span>
+                            <span class="cn-text">1. 启动物理真机引擎</span>
+                        </button>
+                        <button class="cyber-stop-btn" onclick="stopService('sdk')" title="停止引擎">🛑</button>
+                    </div>
+
+                    <div class="business-row">
+                        <button class="cyber-btn" onclick="executeSim()">
+                            <span class="en-text">Step 2: Launch Sim</span>
+                            <span class="cn-text">2. 启动数字孪生引擎</span>
+                        </button>
+                        <button class="cyber-stop-btn" onclick="stopService('sim')" title="停止仿真">🛑</button>
+                    </div>
+
+                    <div class="business-row">
+                        <button class="cyber-btn" onclick="prepareRecord()">
+                            <span class="en-text">Step 3: Teleop & Record</span>
+                            <span class="cn-text">3. 同步遥控与录制</span>
+                        </button>
+                        <button class="cyber-stop-btn" onclick="stopService('teleop')" title="停止遥操">🛑</button>
+                    </div>
+
+                    <div class="business-row">
+                        <button class="cyber-btn" onclick="showPanel('panel-hardware')" style="border-color: #ffd700;">
+                            <span class="en-text" style="color: #ffd700;">View Configuration</span>
+                            <span class="cn-text" style="color: #ffd700; text-shadow: 0 0 5px rgba(255,215,0,0.5);">查看硬件 DOF 配置</span>
+                        </button>
+                    </div>
+
+                    <div class="business-row">
+                        <button class="cyber-btn" onclick="prepareReplay()">
+                            <span class="en-text">Step 4: History Replay</span>
+                            <span class="cn-text">4. 历史动作回放</span>
+                        </button>
+                        <button class="cyber-stop-btn" onclick="stopService('replay')" title="停止回放">🛑</button>
+                    </div>
+
+                    <button class="cyber-btn" style="border-color: #ff3366; margin-top: 10px;" onclick="stopAll()">
+                        <span class="en-text" style="color: #ff3366;">Emergency Stop</span>
+                        <span class="cn-text" style="color: #ff3366; text-shadow: 0 0 5px rgba(255,51,102,0.8);">一键终止全部节点</span>
+                    </button>
+                </div>
+
+                <!-- 2. PORT SELECTION -->
+                <div id="panel-port" class="action-panel">
+                    <div class="cyber-label">请选择真机通讯端口：</div>
+                    <select id="port-select" class="cyber-select">
+                        <option>扫描中...</option>
+                    </select>
+                    
+                    <button class="cyber-btn" onclick="submitSdk()">
+                        <span class="en-text">Confirm Launch</span>
+                        <span class="cn-text">确认并启动</span>
+                    </button>
+                    <button class="cyber-btn back-btn" onclick="showPanel('panel-main')">
+                        <span class="en-text">Return</span>
+                        <span class="cn-text">返回上级</span>
+                    </button>
+                </div>
+
+                <!-- 3. REPLAY SELECTION -->
+                <div id="panel-replay" class="action-panel">
+                    <div class="cyber-label">请选择回放目标 (进程隔离)：</div>
+                    <select id="replay-target" class="cyber-select">
+                        <option value="both">虚实同步 (不杀节点)</option>
+                        <option value="real">仅物理真机 (干掉仿真)</option>
+                        <option value="sim">仅数字孪生 (干掉真机)</option>
+                    </select>
+
+                    <div class="cyber-label">请选择要回放的数据包：</div>
+                    <select id="replay-bag" class="cyber-select">
+                        <option>加载中...</option>
+                    </select>
+                    
+                    <button class="cyber-btn" onclick="submitReplay()">
+                        <span class="en-text">Start Replay</span>
+                        <span class="cn-text">开始播放</span>
+                    </button>
+                    <button class="cyber-btn back-btn" onclick="showPanel('panel-main')">
+                        <span class="en-text">Return</span>
+                        <span class="cn-text">返回上级</span>
+                    </button>
+                </div>
+
+                <!-- 4. CALIBRATION PROMPT -->
+                <div id="panel-calib-prompt" class="action-panel">
+                    <div class="cyber-label" style="font-size:1.1rem; color:#fff; margin-bottom:20px;">
+                        检测到历史标定参数，是否继续使用？
+                    </div>
+                    <button class="cyber-btn" onclick="executeRecord()">
+                        <span class="en-text">Use History</span>
+                        <span class="cn-text">使用历史并开始遥操</span>
+                    </button>
+                    <button class="cyber-btn back-btn" style="border-color: var(--primary-cyan);" onclick="startCalibrationUI()">
+                        <span class="en-text">Recalibrate</span>
+                        <span class="cn-text" style="color:var(--primary-cyan)">重新标定数据</span>
+                    </button>
+                    <button class="cyber-btn back-btn" onclick="showPanel('panel-main')">
+                        <span class="en-text">Return</span>
+                        <span class="cn-text">返回主菜单</span>
+                    </button>
+                </div>
+
+                <!-- 5. CALIBRATION UI -->
+                <div id="panel-calibration" class="action-panel">
+                    <div id="dynamic-calib-steps">
+                        <!-- JS 会根据 hand_config 动态生成标定步骤 -->
+                    </div>
+
+
+                    <button class="cyber-btn" id="finish-calib-btn" style="display:none; margin-top:20px;" onclick="finishCalibration()">
+                        <span class="en-text">Finish & Start Teleop</span>
+                        <span class="cn-text">标定完成，开始遥操！</span>
+                    </button>
+                    <button class="cyber-btn back-btn" onclick="showPanel('panel-main')">
+                        <span class="en-text">Cancel</span>
+                        <span class="cn-text">取消并返回</span>
+                    </button>
+                </div>
+
+                <!-- 6. HARDWARE MONITOR -->
+                <div id="panel-hardware" class="action-panel">
+                    <div class="cyber-label" style="display:flex; justify-content:space-between; align-items:center;">
+                        <span>系统硬件配置面板</span>
+                        <select id="profile-select" class="cyber-select" style="width: 200px; margin: 0; font-size: 0.8rem; padding: 5px;" onchange="loadHandConfig(this.value)">
+                            <option>加载中...</option>
+                        </select>
+                        <span id="hw-dof-badge" style="font-size:0.8rem; background:rgba(0,243,255,0.2); color:var(--primary-cyan); padding:4px 8px; border-radius:4px; border:1px solid var(--primary-cyan);">
+                            加载中...
+                        </span>
+                    </div>
+                    
+                    <!-- Dynamic joint list goes here -->
+                    <div class="hardware-grid" id="hw-joint-grid">
+                        <!-- JS injected -->
+                    </div>
+
+                    <button class="cyber-btn back-btn" style="margin-top:20px;" onclick="showPanel('panel-main')">
+                        <span class="en-text">Return</span>
+                        <span class="cn-text">返回主菜单</span>
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+    
+    <div id="toast">指令下发成功</div>
+
+    <script>
+        function showToast(msg) {
+            var toast = document.getElementById("toast");
+            toast.innerText = msg;
+            toast.className = "show";
+            setTimeout(function(){ toast.className = toast.className.replace("show", ""); }, 3000);
+        }
+
+        function showPanel(panelId) {
+            document.querySelectorAll('.action-panel').forEach(el => el.classList.remove('active'));
+            document.getElementById(panelId).classList.add('active');
+            if(typeof updateCalibImage === 'function') {
+                updateCalibImage('default');
+            }
+        }
+
+        let simStreamRetries = 0;
+        function showSimStream() {
+            const img = document.getElementById('main-hand-image');
+            if (img) {
+                img.onload = () => { simStreamRetries = 0; img.onload = null; img.onerror = null; };
+                img.onerror = () => {
+                    if (simStreamRetries < 20) {
+                        simStreamRetries++;
+                        setTimeout(showSimStream, 500);
+                    } else {
+                        showToast("❌ 仿真画面流式传输超时");
+                        updateCalibImage('default');
+                    }
+                };
+                let host = window.location.hostname || 'localhost';
+                img.src = `http://${host}:8081/video_feed?t=` + new Date().getTime();
+                img.style.animation = 'none'; // 停止悬浮动画，方便拖拽
+            }
+        }
+
+        function executeSim() {
+            fetch('/api/start_sim', { method: 'POST' })
+            .then(r => r.json())
+            .then(d => {
+                showToast("✅ " + d.message);
+                simStreamRetries = 0;
+                setTimeout(showSimStream, 1500); // 稍微延迟等待后端服务启动
+            })
+            .catch(e => showToast("❌ 接口请求失败"));
+        }
+
+        function executeRecord() {
+            fetch('/api/record', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ profile: handConfig ? handConfig.brand : 'linker_hand_20dof' })
+            })
+            .then(r => r.json())
+            .then(d => showToast("✅ " + d.message))
+            .catch(e => showToast("❌ 接口请求失败"));
+        }
+
+        function stopAll() {
+            fetch('/api/stop_all', { method: 'POST' })
+            .then(r => r.json())
+            .then(d => {
+                showToast("🛑 " + d.message);
+                const img = document.getElementById('main-hand-image');
+                if(img) {
+                    img.onerror = null;
+                    img.style.animation = 'float 4s ease-in-out infinite';
+                }
+                updateCalibImage('default');
+            })
+            .catch(e => showToast("❌ 接口请求失败"));
+        }
+
+        function stopService(serviceName) {
+            fetch(`/api/stop_service/${serviceName}`, { method: 'POST' })
+            .then(r => r.json())
+            .then(d => {
+                showToast("🛑 " + d.message);
+                if (serviceName === 'sim') {
+                    const img = document.getElementById('main-hand-image');
+                    if(img) img.onerror = null;
+                    updateCalibImage('default');
+                }
+            })
+            .catch(e => showToast("❌ 接口请求失败"));
+        }
+
+        function prepareSdk() {
+            showPanel('panel-port');
+            fetch('/api/get_ports')
+            .then(r => r.json())
+            .then(d => {
+                const select = document.getElementById('port-select');
+                select.innerHTML = '';
+                d.ports.forEach(port => {
+                    let opt = document.createElement('option');
+                    opt.value = port;
+                    opt.innerHTML = port;
+                    select.appendChild(opt);
+                });
+            })
+            .catch(e => {
+                document.getElementById('port-select').innerHTML = '<option>扫描失败</option>';
+            });
+        }
+
+        function submitSdk() {
+            const port = document.getElementById('port-select').value;
+            if(port.includes("未检测") || port.includes("失败")) {
+                showToast("❌ 无效的端口号");
+                return;
+            }
+            fetch('/api/start_sdk', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ port: port, profile: handConfig ? handConfig.brand : 'linker_hand_20dof' })
+            })
+            .then(r => r.json())
+            .then(d => {
+                showToast("✅ " + d.message);
+                showPanel('panel-main'); // 启动后回到主界面
+            })
+            .catch(e => showToast("❌ 接口请求失败"));
+        }
+
+        function prepareReplay() {
+            // 切入回放面板
+            showPanel('panel-replay');
+            // 获取最新 bags 列表
+            fetch('/api/get_bags')
+            .then(r => r.json())
+            .then(d => {
+                const select = document.getElementById('replay-bag');
+                select.innerHTML = ''; // 清空
+                if(d.bags && d.bags.length > 0) {
+                    d.bags.forEach(bag => {
+                        let opt = document.createElement('option');
+                        opt.value = bag;
+                        opt.innerHTML = bag;
+                        select.appendChild(opt);
+                    });
+                } else {
+                    let opt = document.createElement('option');
+                    opt.innerHTML = '未找到历史录制数据';
+                    select.appendChild(opt);
+                }
+            })
+            .catch(e => {
+                document.getElementById('replay-bag').innerHTML = '<option>数据加载失败</option>';
+            });
+        }
+
+        function submitReplay() {
+            const target = document.getElementById('replay-target').value;
+            const bag = document.getElementById('replay-bag').value;
+            if(!bag || bag.includes("未找到")) {
+                showToast("❌ 请先录制数据包！");
+                return;
+            }
+            
+            fetch('/api/replay', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ target: target, bag: bag })
+            })
+            .then(r => r.json())
+            .then(d => {
+                showToast("✅ " + d.message);
+                showPanel('panel-main');
+            })
+            .catch(e => showToast("❌ 接口请求失败"));
+        }
+
+        /* Mouse Interaction for MuJoCo MJPEG Stream */
+        let isDraggingCam = false;
+        let lastCamX = 0;
+        let lastCamY = 0;
+        
+        let pendingDx = 0;
+        let pendingDy = 0;
+        let pendingDz = 0;
+        let isFetchingCam = false;
+
+        function sendCamUpdate() {
+            if(pendingDx === 0 && pendingDy === 0 && pendingDz === 0) return;
+            if(isFetchingCam) return;
+            
+            isFetchingCam = true;
+            let host = window.location.hostname || 'localhost';
+            let url = `http://${host}:8081/cam?dx=${pendingDx}&dy=${pendingDy}&dz=${pendingDz}`;
+            pendingDx = 0; pendingDy = 0; pendingDz = 0;
+            
+            fetch(url).then(r => r.text()).catch(()=>{})
+              .finally(() => { 
+                  isFetchingCam = false; 
+                  if(pendingDx !== 0 || pendingDy !== 0 || pendingDz !== 0) {
+                      setTimeout(sendCamUpdate, 15);
+                  }
+              });
+        }
+
+        const mainImg = document.getElementById('main-hand-image');
+        
+        mainImg.ondragstart = function() { return false; }; // 彻底阻止图片拖拽
+
+        mainImg.addEventListener('mousedown', (e) => {
+            isDraggingCam = true;
+            lastCamX = e.clientX;
+            lastCamY = e.clientY;
+            mainImg.style.cursor = 'grabbing';
+        });
+
+        window.addEventListener('mouseup', () => { 
+            isDraggingCam = false; 
+            mainImg.style.cursor = 'grab';
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if(!isDraggingCam) return;
+            let dx = e.clientX - lastCamX;
+            let dy = e.clientY - lastCamY;
+            lastCamX = e.clientX;
+            lastCamY = e.clientY;
+            
+            if(mainImg.src.includes('8081')) {
+                pendingDx += dx;
+                pendingDy += dy;
+                sendCamUpdate();
+            }
+        });
+
+        mainImg.addEventListener('wheel', (e) => {
+            if(mainImg.src.includes('8081')) {
+                e.preventDefault();
+                pendingDz += e.deltaY;
+                sendCamUpdate();
+            }
+        }, {passive: false});
+
+        /* Calibration Logic */
+        let calibData = {};
+        let handConfig = null;
+        let calibImages = { 'default': '/media/open_hand_1789632050087.jpg' };
+
+        // 页面加载时请求动态手部配置
+        window.onload = function() {
+            // 获取支持的配置列表
+            fetch('/api/get_profiles')
+            .then(r => r.json())
+            .then(d => {
+                const select = document.getElementById('profile-select');
+                select.innerHTML = '';
+                d.profiles.forEach(p => {
+                    let opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.innerHTML = p.name;
+                    select.appendChild(opt);
+                });
+                
+                // 加载默认的第一个配置
+                if(d.profiles.length > 0) {
+                    loadHandConfig(d.profiles[0].id);
+                }
+            })
+            .catch(e => console.error("Failed to fetch profiles"));
+        };
+
+        function loadHandConfig(profileId) {
+            fetch('/api/hand_config?profile=' + profileId)
+            .then(r => r.json())
+            .then(d => {
+                handConfig = d;
+                generateCalibrationUI(handConfig.calibration_steps);
+                generateHardwareUI(handConfig);
+                console.log("Hand Config Switched:", handConfig);
+                showToast("✅ 已切换至: " + handConfig.brand);
+            })
+            .catch(e => console.error("Failed to load hand config"));
+        }
+
+        function generateHardwareUI(config) {
+            document.getElementById('hw-dof-badge').innerText = `${config.brand} | ${config.dof} DOF`;
+            const grid = document.getElementById('hw-joint-grid');
+            grid.innerHTML = '';
+            
+            config.joints.forEach(j => {
+                let card = document.createElement('div');
+                card.className = 'joint-card';
+                card.innerHTML = `
+                    <div class="joint-header">
+                        <span class="joint-name">${j.name}</span>
+                        <span class="joint-channel">ADC ${j.channel}</span>
+                    </div>
+                    <div style="font-size:0.6rem; color:#888; display:flex; justify-content:space-between;">
+                        <span>Min: ${j.min}</span>
+                        <span>Max: ${j.max}</span>
+                    </div>
+                    <div class="joint-bar-container">
+                        <div class="joint-bar" id="bar-${j.id}" style="width: 50%;"></div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function generateCalibrationUI(steps) {
+            const container = document.getElementById('dynamic-calib-steps');
+            container.innerHTML = '';
+            steps.forEach((step, idx) => {
+                let stepNum = idx + 1;
+                calibImages[stepNum] = step.img; // 记录对应的指导图
+                
+                let stepDiv = document.createElement('div');
+                stepDiv.className = 'calib-step';
+                stepDiv.id = 'step-' + stepNum;
+                
+                let btnDisplay = (stepNum === 1) ? 'block' : 'none';
+                
+                stepDiv.innerHTML = `
+                    <div class="step-icon"></div>
+                    <span class="step-text">[第${stepNum}步] ${step.name}</span>
+                    <button class="cyber-btn" style="width: auto; padding: 5px 15px; margin: 0; display:${btnDisplay}; min-height: unset; clip-path: polygon(15% 0, 100% 0, 100% 50%, 85% 100%, 0 100%, 0 50%);" onclick="doCalibrateStep(${stepNum}, '${step.id}')">采集</button>
+                `;
+                container.appendChild(stepDiv);
+            });
+        }
+
+
+        function updateCalibImage(stepIndex) {
+            const img = document.getElementById('main-hand-image');
+            if (img) {
+                img.src = calibImages[stepIndex] || calibImages['default'];
+            }
+        }
+
+        function prepareRecord() {
+            fetch('/api/check_calibration')
+            .then(r => r.json())
+            .then(d => {
+                if(d.exists) {
+                    showPanel('panel-calib-prompt');
+                } else {
+                    startCalibrationUI();
+                }
+            })
+            .catch(e => startCalibrationUI());
+        }
+
+        function startCalibrationUI() {
+            showPanel('panel-calibration');
+            updateCalibImage(1);
+            calibData = {};
+            
+            if(!handConfig) return;
+            const totalSteps = handConfig.calibration_steps.length;
+            
+            for(let i=1; i<=totalSteps; i++) {
+                document.getElementById('step-'+i).className = (i===1) ? 'calib-step active' : 'calib-step';
+                document.getElementById('step-'+i).querySelector('.step-icon').innerHTML = '';
+                document.getElementById('step-'+i).querySelector('button').style.display = (i===1) ? 'block' : 'none';
+                document.getElementById('step-'+i).querySelector('button').innerHTML = '采集';
+                document.getElementById('step-'+i).querySelector('button').disabled = false;
+            }
+            document.getElementById('finish-calib-btn').style.display = 'none';
+        }
+
+        function doCalibrateStep(stepNum, key) {
+            let btn = document.getElementById('step-'+stepNum).querySelector('button');
+            btn.innerHTML = '采集中...';
+            btn.disabled = true;
+            
+            fetch('/api/calibrate_step')
+            .then(r => r.json())
+            .then(d => {
+                if(d.status === 'success') {
+                    calibData[key] = d.data;
+                    document.getElementById('step-'+stepNum).className = 'calib-step done';
+                    document.getElementById('step-'+stepNum).querySelector('.step-icon').innerHTML = '✓';
+                    btn.style.display = 'none';
+                    
+                    if(stepNum < handConfig.calibration_steps.length) {
+                        let nextStep = stepNum + 1;
+                        document.getElementById('step-'+nextStep).className = 'calib-step active';
+                        document.getElementById('step-'+nextStep).querySelector('button').style.display = 'block';
+                        updateCalibImage(nextStep);
+                    } else {
+                        document.getElementById('finish-calib-btn').style.display = 'block';
+                    }
+                } else {
+                    showToast("❌ " + d.message);
+                    btn.innerHTML = '重试';
+                    btn.disabled = false;
+                }
+            })
+            .catch(e => {
+                showToast("❌ 接口请求失败");
+                btn.innerHTML = '重试';
+                btn.disabled = false;
+            });
+        }
+
+        function finishCalibration() {
+            fetch('/api/save_calibration', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(calibData)
+            })
+            .then(r => r.json())
+            .then(d => {
+                showToast("✅ " + d.message);
+                executeRecord();
+                showPanel('panel-main');
+            })
+            .catch(e => showToast("❌ 保存失败"));
+        }
+    </script>
+</body>
+</html>

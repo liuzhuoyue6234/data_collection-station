@@ -1,0 +1,612 @@
+# VMC → 解析解 IK 遥操作记录
+
+更新：2026-10-18，本机 `/home/guoen`。主脚本 `/home/guoen/vmc_tracker/vmc_receiver.py`，求解器在同一文件里（`MarvinAnalyticIK`）。改代码后必须重启进程，没有热加载。
+
+他现在从侧平举可以竖直下落了，但是有个问题：从其他位置下落时他会先绕到侧平举才下落。
+
+
+2026-10-13 去掉了两样会让手臂停住或自转的处理。碰撞检查不再把肘、腕推出躯干，也不再因为下一拍会进身体而把命令按住。关节走到 ±178° 时不再换支绕一圈，停在限位上。改碰撞检查之前的脚本在 `vmc_receiver.py.bak-20261013-before-collision-removal`，那份备份里换支绕圈也还在。
+
+2026-10-16：录包 `slimevr_200143`（前约 20 s 为侧平举→上举→前伸→下垂画圆；后半段乱动，不纳入该结论）证实：前伸→竖直下落时 q1 顶死 ±178°，硬拒换支后 `joint_states_raw` 整段钉住，腕心误差可达 0.7–0.9 m，直到侧平举才恢复。选解改为两档——连续支腕心误差 ≤ 3 cm 时仍拒换支；超过则按代价打开另一肩支（`COST_BRANCH=30`，约 3 cm）。Hermite 限速会把换支路点拉成一段连续曲线，不再整段卡住。改之前的脚本在 `vmc_receiver.py.bak-20261016-before-branch-rescue`。
+
+2026-10-17：10-16 的换支救援带来新现象——从上举 / 前伸往下落时，整条臂先甩到侧平举再下落。原因：肩的两支在关节空间里只在 q2 = 0（侧平举）相接，q2 ≈ ±90° 时换支，插补必然让 q2 穿过 0。另一支（q2 > 0）的 q1 = ±178° 接缝正好在前伸方向，画圆里大臂经过侧平举后常落到这一支上，到前伸→下落就撞接缝、触发救援。改为：固定跟踪 `q_home` 所在的首选支（q2 < 0，接缝在身体正后方），不从首选支换出去；大臂离 J1 轴 20° 以内时只留首选支，q1 越过接缝就从前面绕回半圈（q3 反向补偿），而不是换支。改之前的脚本在 `vmc_receiver.py.bak-20261017-before-singular-flip`，文档在 `VMC_TRAC_IK.md.bak-20261017-before-singular-flip`。离线仿真脚本 `analysis/sim_branch.py`（逆解 → 关节滤波 → Hermite → 正解，对照目标腕心）。
+
+2026-10-17：10-16 的换支救援带来新问题——不是从侧平举开始下落时，手臂先甩到侧平举再往下。原因：肩的两支只在 q2 ≈ 0（侧平举）处相接，在 q2 ≈ ±90°（前伸、上举）换支，关节插补必然让 q2 穿过 0，整条臂经过侧平举。另一支的 q1 = ±178° 接缝正好在前伸方向，所以“上举 → 前伸 → 下落”在那一支上必撞接缝、必换支。现在固定跟踪首选支（`q_home` 所在的一支，接缝在身体正后方），不再从首选支换出去；大臂经过侧平举附近时，q1 从前面绕回半圈而不是撞接缝。改之前的脚本在 `vmc_receiver.py.bak-20261017-before-singular-flip`。离线仿真脚本 `analysis/sim_branch.py`（逆解 → 关节 One-Euro → Hermite → 正解，对照目标腕心），用法见文件头。
+
+2026-10-18：重新加防穿模，只防穿模，不再按“离身体近”拦。几何直接取 URDF 的碰撞网格（躯干按高度分层的外包盒、臂连杆表面采样点和外接球），余量 1 cm；目标会穿进身体或另一条臂时，命令沿关节空间直线停在碰之前，人退出来就接着跟。已经贴着的部位只要不往里走就放行，不会卡死。见下面「防穿模」。改之前的脚本在 `vmc_receiver.py.bak-20261018-before-mesh-collision`，文档在 `VMC_TRAC_IK.md.bak-20261018-before-mesh-collision`。
+
+不再使用 `trac_ik_python` 和网格搜索。
+
+追踪器 8 个：胸口、腰、左右大臂、左右小臂、左右手。手臂解算用胸口、大臂、小臂；腕用手；腰不参与。
+
+## 本机改了什么
+
+原先脚本只在 RViz 里跑，插补后的关节角发到 `/joint_states`。这台机器的真机不听这个话题。VR 遥操的下发通道是：
+
+```text
+/arm_target_q        右臂 7 个数，弧度
+/left/arm_target_q   左臂 7 个数，弧度
+        → arm_bridge → 天机 SDK（192.168.10.190）
+```
+
+`arm_bridge` 把右臂实测发到 `/joint_states`，左臂实测发到 `/left/joint_states`。所以真机模式下接收器不再写 `/joint_states`，否则会和实测抢话题。
+
+
+| 文件                                                                              | 作用                                            |
+| ------------------------------------------------------------------------------- | --------------------------------------------- |
+| `/home/guoen/vmc_tracker/vmc_receiver.py`                                       | 接收 VMC、解析解、三次插补、500 Hz 下发、启停。`drive_real:=true` 时改发上面两个话题 |
+| `/home/guoen/vmc_tracker/hold_arm_joints.py`                                    | `use_gui:=false` 时先把停靠姿态发到 `/joint_states`，双臂才有 TF。接收器或 `arm_bridge` 接手后退出 |
+| `/home/guoen/vmc_tracker/teleop_vmc_real.launch.py`                             | 一次拉起 RViz、`arm_bridge`、接收器                    |
+| `/home/guoen/vmc_tracker/run_vmc_real.sh`                                       | source ROS 和工作空间后执行上面的 launch，只起机械臂          |
+| `/home/guoen/vmc_tracker/bringup_vmc_devices.launch.py`                         | 统一拉起 VMC 真机遥操、因时灵巧手、腕部 RealSense、头部 Orbbec、RoboSense 雷达 |
+| `/home/guoen/vmc_tracker/run_vmc_devices.sh`                                    | source 各工作空间后执行上面的统一 launch                 |
+| `/home/guoen/ros2_ws_src/src/tianji_robot_description/urdf/new_wheel_urdf.urdf` | 关节原点、轴向、限位。脚本不读 STL                           |
+
+
+URDF 路径在 `vmc_receiver.py` 的 `URDF_PATH`，默认就是上面这个文件。换路径时设环境变量 `VMC_URDF`，不用改代码。
+
+依赖：ROS 2 Jazzy，`numpy`、`scipy`、`python-osc`、`rclpy`。`python-osc` 不在 apt 里，本机已装到用户目录：
+
+```bash
+python3 -m pip install --user --break-system-packages python-osc
+```
+
+
+
+## 操作步骤
+
+
+
+### 1. 动捕
+
+官方 SlimeVR 里打开 VMC，输出到 `127.0.0.1:39539`。协议只认 `/VMC/Ext/Bone/Pos`。把胸口、左右大臂、左右小臂、左右手分配到对应骨骼。腰不参与。
+
+GUI 里关掉 **Enforce Constraints**。官方版前臂约束会把屈肘钳在大约 40°，肘跟不满。
+
+端口 39539 只能有一个进程绑定。不要开第二个 `vmc_receiver.py`。
+
+### 2. 只看 RViz，不接通真机
+
+另开一个终端先起模型。`use_gui:=false` 是必须的，否则 `joint_state_publisher_gui` 会抢 `/joint_states`。这条 launch 会再拉起 `hold_arm_joints.py`，把停靠姿态发到 `/joint_states`。没有这步的话，`robot_state_publisher` 不给活动关节出 TF，RViz 的 RobotModel 报错，肩肘腕全是 `No transform ... to base_link`，画面里只剩躯干。
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source /home/guoen/ros2_ws_src/install/setup.bash
+ros2 launch tianji_robot_description rviz_display.launch.py use_gui:=false
+```
+
+已经开着的 RViz 不会自己补上这个节点。另开一个终端跑一次下面的命令，双臂会立刻出现在停靠姿态；下次重新 launch 就不用手动跑：
+
+```bash
+source /opt/ros/jazzy/setup.bash
+python3 /home/guoen/vmc_tracker/hold_arm_joints.py
+```
+
+再开一个终端跑接收器。这个终端是键盘所在的地方：
+
+```bash
+source /opt/ros/jazzy/setup.bash
+python3 /home/guoen/vmc_tracker/vmc_receiver.py
+```
+
+这条命令不带 `drive_real`，插补后的命令发到 `/joint_states`，RViz 跟着动。进程起来是 STOP，模型停在下面的停靠姿态，不跟动捕。
+
+### 3. 接通真机
+
+机器人网线在 `192.168.10.190`，本机要能 ping 通。急停在手边。不要和 VR 遥操的 `teleop_real.launch.py` 同时开：两边都会起 `arm_bridge`，SDK 共享内存 `/var/tmp/AAA_shm` 只能有一个进程。
+
+```bash
+/home/guoen/vmc_tracker/run_vmc_real.sh
+```
+
+脚本会 source `/opt/ros/jazzy` 和 `/home/guoen/ros2_ws_src/install`，然后启动：
+
+1. `rviz_display.launch.py use_gui:=false`（实测关节画到 RViz）
+2. `arm_bridge`（连上控制器后自动上使能，先保持当前关节角；硬件速度/加速度 40%，阻抗 kp 25、kd 0.5，与 VR 真机同一档。`ControlStep` 500 Hz，参数 `cmd_hz`，把插补后的关节角写入 EtherCAT）
+3. `vmc_receiver.py --ros-args -p drive_real:=true`
+
+真机模式下接收器做这几件事：
+
+- 订阅 `/joint_states`（右）和 `/left/joint_states`（左）。
+- 两条反馈都到了之后，把插补曲线对齐到当前关节角，日志出现「双臂都已对齐当前姿态」。在这之前不发 `/arm_target_q`，`start` 和 `home` 会被拒绝。这样不会一上来就追停靠姿态。
+- 对齐之后才发命令。逆解 120 Hz 产出路点，三次 Hermite 插补后按 500 Hz 采样，再由 `arm_bridge` 以同样频率写入 EtherCAT。七个数的顺序是肩 pitch、肩 roll、肩 yaw、肘、腕 yaw、腕 roll、腕 pitch，单位弧度，与 `arm_bridge` 一致。
+- 把 `/left/joint_states` 原样转发到 `/joint_states`。`robot_state_publisher` 只听 `/joint_states`，不转发的话 RViz 里左臂不动。
+- `/slimevr/joint_states_raw` 仍是求解原值。真机不要订阅它。
+
+`ros2 launch` 拉起的接收器拿不到键盘。启停用另一个已 source 过的终端发话题（见第 5 节）。若要对着终端按 `s` / 空格 / `h`，不要用上面的脚本起接收器，改为先只起 RViz 和 `arm_bridge`，再在自己的终端里跑：
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source /home/guoen/ros2_ws_src/install/setup.bash
+python3 /home/guoen/vmc_tracker/vmc_receiver.py --ros-args -p drive_real:=true
+```
+
+这种拆开跑的方式，launch 文件里没有单独的开关。直接再开一次 `run_vmc_real.sh` 会多一个接收器抢 39539。要对键盘，就手动起 `arm_bridge` 节点和 `rviz_display.launch.py use_gui:=false`，接收器只留终端里那一个。
+
+要连因时手、腕部相机、头部相机和雷达一起起，用下一节的 `run_vmc_devices.sh`，不要再同时开 `run_vmc_real.sh`。
+
+### 4. 统一启动机械臂、因时手、两个相机和雷达
+
+因时手、相机和雷达沿用原先 VR 统一脚本 `/home/guoen/projects/bringup_all_devices.launch.py` 的启动方式，机械臂换成当前的 VMC 真机遥操。
+
+```bash
+/home/guoen/vmc_tracker/run_vmc_devices.sh
+```
+
+各工作空间的 `setup.bash` 会把前缀链重置成「自己 + 编译时的 underlay」。脚本先 source `/opt/ros/jazzy`，后面只用 `local_setup.bash`，前缀才会叠在一起：
+
+1. `/home/guoen/projects/inspire_hand_485_ros2`（因时灵巧手，`inspire_hand`）
+2. `/home/guoen/ros2_ws_src`（天机机械臂）
+3. `/home/guoen/projects/airy_ws`（RoboSense，`rslidar_sdk`）
+4. `/home/guoen/projects/realsense_ws`（腕部 RealSense）
+5. `/home/guoen/projects/Orbbec_ws`（头部 Orbbec）
+
+然后执行 `bringup_vmc_devices.launch.py`。机械臂是 include `teleop_vmc_real.launch.py`，所以仍是 RViz、`arm_bridge`、`vmc_receiver.py --ros-args -p drive_real:=true`。缺哪个包，对应设备打印 WARNING 后跳过，其余照常起。不要和 `run_vmc_real.sh` 或 VR 的 `teleop_real.launch.py` 同时开。
+
+
+| 时刻    | 设备            | 说明                                                                 |
+| ----- | ------------- | ------------------------------------------------------------------ |
+| 0.0 s | 因时灵巧手         | `Hand_control`，串口硬编码 `/dev/ttyUSB0`。`inspire_hand_start_delay`      |
+| 0.5 s | 因时手状态         | `Hand_state`，30 Hz 关节反馈。0.6 s 起 URDF，0.8 s 起骨架，1.0 s 起单独的 RViz    |
+| 0.0 s | VMC 遥操双臂      | `arm_start_delay`。默认开 RViz，速度/加速度 40%，阻抗 kp 25、kd 0.5，`cmd_hz` 500 |
+| 1.0 s | RoboSense 雷达  | `lidar_start_delay`。`lidar_config` 为空时用包内默认 `config.yaml`          |
+| 3.5 s | 腕部 RealSense  | 名字 `wrist_camera`，序列号 `348122075076`，开彩色和深度，关陀螺仪和加速度计               |
+| 5.5 s | 头部 Orbbec     | 名字 `head_camera`，序列号默认空，开彩色和深度                                      |
+
+
+只起其中一部分时关掉对应开关，参数原样传给 launch：
+
+```bash
+/home/guoen/vmc_tracker/run_vmc_devices.sh enable_lidar:=false
+/home/guoen/vmc_tracker/run_vmc_devices.sh \
+    enable_inspire_hand:=false enable_inspire_hand_state:=false \
+    enable_inspire_hand_rviz:=false
+/home/guoen/vmc_tracker/run_vmc_devices.sh \
+    enable_realsense:=false enable_orbbec:=false enable_lidar:=false
+```
+
+启停仍走 `/slimevr/teleop_cmd`，见下一节。对齐完成之前 `start` 和 `home` 会被拒绝，和只起机械臂时一样。
+
+### 5. 启停
+
+日志里出现对齐完成（真机）或进程已起来（只看 RViz）之后：
+
+```bash
+ros2 topic pub --once /slimevr/teleop_cmd std_msgs/msg/String "{data: start}"
+ros2 topic pub --once /slimevr/teleop_cmd std_msgs/msg/String "{data: stop}"
+ros2 topic pub --once /slimevr/teleop_cmd std_msgs/msg/String "{data: home}"
+```
+
+
+| 输入                                                 | 作用               |
+| -------------------------------------------------- | ---------------- |
+| `start`，或终端按 `s`，或 `/slimevr/teleop_enable` 为 true | 从当前曲线跟上动捕        |
+| `stop`，或空格 / `x`，或 enable 为 false                  | 原地停止             |
+| `home`，或终端按 `h`                                    | 沿插补曲线回到停靠姿态，到位后自动停止 |
+
+
+状态在 `/slimevr/teleop_state`。动捕超过 0.4 s 没有新包，跟随自动停住（日志 `STALE`），来包后再继续。
+
+### 6. 停靠姿态（home）
+
+下垂停靠时小臂贴着躯干，容易撞到自己。home 改成 2026-10-01 真机读到的屈肘前伸，写在 `vmc_receiver.py` 顶部的 `Q_SAFE_RAD`。改完重启进程。
+
+右臂（原样用读数，话题 `/arm_target_q`）：
+
+```text
+[-1.606, -0.611, 1.309, -1.553, 0.977, -0.227, 0.017]
+```
+
+约 −92°、−35°、75°、−89°、56°、−13°、1°。URDF 正解：肘 `[0.01, −0.47, −0.16]`，腕心 `[0.31, −0.44, −0.25]`，在身前、肩下方，肘在身体右侧外面。`|sin q2| ≈ 0.57`，不是肩奇异。
+
+左臂没有原样用那组数。贴出来的左臂命令也发在 `/arm_target_q` 上，和右臂只差 J2 的 0.001 rad。这组数写进左臂时，左腕会到 `[0.31, 0.44, +0.27]`，抬过肩膀。左臂 home 用的是同一姿态的镜像，肩 pitch、肩 yaw、腕 yaw、腕 pitch 变号，J2 用 −0.610：
+
+```text
+[1.606, -0.610, -1.309, -1.553, -0.977, -0.227, -0.017]
+```
+
+正解：肘 `[0.01, 0.47, −0.16]`，腕心 `[0.31, 0.44, −0.25]`，与右臂对称。这和 VR 遥操里左臂锚定是同一套变号（`teleop_real.launch.py` 里的 `left_nsp_anchor_joints_deg`）。
+
+若要左臂改回贴出来的那一组，只改 `Q_SAFE_RAD["Left"]`，然后重启。全 0 的 T-pose 不能当 home：双臂向正侧方伸直时 q2 = 0，J1 与 J3 共线。`MarvinAnalyticIK.q_home` 是求解连续跟踪用的前伸起点，不是这个停靠姿态。
+
+RViz 模式一启动就停在这组角上。真机模式启动后先对齐实测角，只有发 `home` 才会沿曲线走过去，不会第一帧跳过去。
+
+### 7. 看是否在动
+
+```bash
+ros2 topic echo /slimevr/teleop_state --once
+ros2 topic hz /arm_target_q
+ros2 topic hz /left/arm_target_q
+ros2 topic echo /joint_states --once          # 右臂实测，真机模式
+ros2 topic echo /left/joint_states --once     # 左臂实测
+```
+
+接收器每 2 s 打一行。真机还没对齐时开头是 `WAIT`。对齐后是 `STOP` / `RUN` / `HOME` / `STALE`。后面是 `Left IK 100% ψ … q4 … err … mm spread N`，以及 `ik mean/p95/max ms skip N cmd N Hz`。
+
+- `IK %`：腕心误差 ≤ 3 cm 的比例。掉下来说明目标常在工作空间外。
+- `err`：截断到限位后的腕心误差。
+- `spread`：这一窗里前平举 / 上举被拧回正前方的帧数。
+- `ik` 的 p95 长期高于 8 ms（120 Hz 的周期），或 `skip` 一直增加，才是逆解周期没稳住。`cmd` 应接近 500 Hz。
+
+RViz 里 `slimevr/ik_target_{Left,Right}` 是目标腕心，`slimevr/elbow_target_{Left,Right}` 是目标肘点。
+
+启动第一、二行还会打印肩心、L1、L2、残差。本机 URDF 上应为：左肩心 `[0, 0.2394, 0.0125]`，右肩心 `[0, −0.237, 0.0125]`，L1 0.2851 / 0.2876 m，L2 0.3145 m，肩心残差约 0.01 mm，腕心残差约 0.08 mm。对不上就先看 URDF 是不是换了。
+
+录包：
+
+```bash
+source /opt/ros/jazzy/setup.bash
+ros2 bag record -o /home/guoen/vmc_tracker/slimevr_$(date +%H%M%S) \
+  /joint_states \
+  /left/joint_states \
+  /arm_target_q \
+  /left/arm_target_q \
+  /slimevr/joint_states_raw \
+  /slimevr/ik_target/Left \
+  /slimevr/ik_target/Right \
+  /slimevr/bone/Chest \
+  /slimevr/bone/LeftUpperArm \
+  /slimevr/bone/LeftLowerArm \
+  /slimevr/bone/LeftHand \
+  /slimevr/bone/RightUpperArm \
+  /slimevr/bone/RightLowerArm \
+  /slimevr/bone/RightHand \
+  /tf /tf_static
+```
+
+骨骼话题 10 Hz，逆解与 IK 目标 120 Hz，下发到总线的关节命令 500 Hz。
+
+## 拷到另一台设备
+
+拷贝改过的 `SlimeVR-Server-main`。接收器只认标准 VMC：`/VMC/Ext/Bone/Pos`，端口 `39539`。
+
+必须拷贝：
+
+
+| 文件                                                                              | 作用                             |
+| ------------------------------------------------------------------------------- | ------------------------------ |
+| `/home/guoen/vmc_tracker/vmc_receiver.py`                                       | 接收、解析解、三次插补、500 Hz 下发、启停。求解器在这个文件里 |
+| `/home/guoen/vmc_tracker/hold_arm_joints.py`                                    | 只看 RViz 时先发停靠姿态，双臂才有 TF |
+| `/home/guoen/vmc_tracker/teleop_vmc_real.launch.py`                             | 真机启动：RViz + `arm_bridge` + 接收器 |
+| `/home/guoen/vmc_tracker/run_vmc_real.sh`                                       | source 之后调用上面的 launch          |
+| `/home/guoen/ros2_ws_src/src/tianji_robot_description/urdf/new_wheel_urdf.urdf` | 关节原点、轴向、限位。脚本不读 STL            |
+
+
+对方家目录不一样时，改 `URDF_PATH` 或设 `VMC_URDF`，并改 launch / 脚本里的绝对路径。
+
+要在对方机器上看 RViz，再拷整个 `tianji_robot_description` 包（含 `meshes/`、`launch/`、`package.xml`）并 colcon 编译。真机还要有已经编好的 `arm_bridge`。只看 RViz、不接真机时，不需要 `arm_bridge`。
+
+对方环境：ROS 2 Jazzy，`numpy`、`scipy`、`python-osc`。官方 SlimeVR 里打开 VMC，输出到 `127.0.0.1:39539`，并把胸口、左右大臂、左右小臂、左右手分配到对应骨骼。腰不参与。
+
+官方版前臂约束会把屈肘钳在大约 40°。GUI 里关掉 **Enforce Constraints**，肘才能跟满。这是官方软件和我们改过的 `HumanSkeleton.kt` 之间的差别；不拷 Kotlin 源码的话，靠这个开关。
+
+不要拷：`vmc_backpac/`、`vmc_receiver_tracik_backup.py`、录包、`SlimeVR-Server-main`。`~/.config/dev.slimevr.SlimeVR/vrconfig.yml` 里是这台机器的追踪器 ID，拷过去对不上另一台的设备。
+
+## 速度和加速度
+
+只改 `vmc_receiver.py` 顶部这两行，改完重启进程：
+
+```python
+JOINT_VEL_LIMIT = np.array([15.0, 15.0, 15.0, 15.0, 20.0, 20.0, 20.0])  # rad/s
+JOINT_ACC_LIMIT = np.array([600.0, 600.0, 600.0, 600.0, 1000.0, 1000.0, 1000.0])  # rad/s²
+```
+
+七个数从左到右是 J1 pitch、J2 roll、J3 yaw、J4 elbow、J5 yaw、J6 roll、J7 pitch。左右臂共用。2026-10-01 相对最初一档（肩 / 肘 1.5 rad/s、腕 2.0 rad/s，加速度 6 / 10 rad/s²）提速 10 倍：肩和肘 15 rad/s，腕 20 rad/s。三次 Hermite 的峰值加速度随时间的平方变化，加速度按 100 倍放大（肩 / 肘 600 rad/s²，腕 1000 rad/s²），同一段曲线的时长才缩到 1/10。只把速度乘 10、加速度不动，动作大约只会快 3 倍。限位内侧余量是同一段下面的 `JOINT_POS_MARGIN`（0.03 rad）。
+
+这两行不再是「每个周期朝目标挪一小步」的限速器。逆解 120 Hz 给出离散路点，三次 Hermite 把相邻路点连成速度连续的曲线，上面两个上限用来把这一段的时间拉长，直到峰值速度和加速度落在限制里。曲线再按 500 Hz 采样下发。没有单独的「限速器目标」：以前那个量是逆解想去的角度，真正下发的是被限速器追在后面的命令，60 Hz 一拍一个台阶，EtherCAT 在两拍之间一直停在同一个角度上。
+
+频率写在 `vmc_receiver.py` 顶部，改完重启：
+
+```python
+IK_HZ = 120.0    # 动捕逆解。单次解析解要数毫秒，不要抬到 500
+CMD_HZ = 500.0   # 曲线采样，并交给 /arm_target_q、/left/arm_target_q
+```
+
+`arm_bridge` 必须按同样的 500 Hz 调用 `ControlStep`，否则话题再快，总线上仍是 20 ms 一个点。launch 参数 `cmd_hz`（默认 500）。天机阻抗模式的心跳就是这个周期，SDK 按 2 ms 设计。关节状态 `/joint_states` 仍是 50 Hz，只给 RViz 看实测。
+
+## 当前链路
+
+```text
+SlimeVR Full Reset
+  → VMC OSC 127.0.0.1:39539  /VMC/Ext/Bone/Pos
+  → R_ALIGN = zyx(180°, 270°, 90°)
+  → 胸口坐标系中的大臂 / 小臂方向 u、f
+  → Rx(−90°)，再 Rz(+90°)，右臂再把 Y 取反
+  → 前平举 / 上举若朝中线偏，u、f 一起绕 Z 转回正前方（侧平举、下垂不动）
+  → 侧平举附近 u、f 一起往前推（人体正侧平举时 30°，离侧平举 70° 以外不动）
+  → 目标肘点 E* = S + L1·u，目标腕心 W* = E* + L2·f（各自 One-Euro）
+  → 人体肘投影到 ⟂SW 平面 → 臂角（肘方向）
+  → 解析解：|SW| → q4；SW + 肘方向 → q1 q2 q3；手骨骼 → q5 q6 q7
+  → 七个关节角再做轻 One-Euro（不做 ±π 回绕）
+  → 只有启动之后才把路点接成三次 Hermite；停止时停在当前点
+  → 500 Hz 采样这条曲线。/joint_states（RViz 命令）、/slimevr/joint_states_raw（求解原值，真机不要跟）
+  → 真机：/arm_target_q、/left/arm_target_q → arm_bridge 按 500 Hz 写入 EtherCAT
+  → robot_state_publisher → RViz
+```
+
+一一对应：人下垂 → 机械臂下垂（−Z），前伸 → 前伸（+X），屈肘 → 机械臂肘角相同，且弯曲平面跟人体肘（机械臂肘点就落在人体肘点上）。侧平举不再一一对应（2026-10-17）：人体正侧平举时机械臂大臂比 ±Y 偏前 15°，人体偏后时推得更多，见下面「侧平举前推」。
+
+### 侧平举前推（2026-10-17）
+
+J1 轴就是侧平举方向（左 +Y、右 −Y）。大臂沿它时 J1、J3 共线（肩奇异）；首选支的 J1 ±178° 接缝在它正后方。上举 → 前伸 → 下垂 → 侧平举这一圈每圈绕这根轴一周，单支上 q1 每圈要净转 360°，只能三选一：在侧平举处原地转（J1 带着 J2 壳体转半圈到一圈）、在前伸处换支（整臂甩到侧平举）、或卡住。而且人体侧平举常比冠状面偏后十几度，正好扫过接缝。
+
+`_side_deflect` 让机械臂始终从 J1 轴前方经过，回路不再绕轴。以侧平举方向为中心、按偏离角做等距投影得到平面坐标 p（px 前后、py 上下）：
+
+```text
+p' = p + (C + K·b(px))·(1 − (|p|/R)²)²·前向        |p| < R
+b(px) = s·(ln(1 + e^(−px/s)) − ln 2)                 人在轴后方多少（softplus，b(0) = 0）
+```
+
+u、f 用同一个旋转，屈肘角和弯曲平面不变。参数：`SIDE_DEFLECT_DEG` C = 15°、`SIDE_DEFLECT_RADIUS_DEG` R = 90°、`SIDE_DEFLECT_BACK_GAIN` K = 1、`SIDE_DEFLECT_BACK_SOFT_DEG` s = 4°。
+
+| 人体大臂 | 机械臂大臂（C = 15°） |
+| --- | --- |
+| 正侧平举 | 偏前 15° |
+| 侧平举偏后 5° / 10° / 15° / 20° | 在 J1 轴前方 13° / 12° / 11° / 9° |
+| 侧平举偏后约 34° | 落在 J1 轴上 |
+| 侧平举前方 20° / 45° | 前方 31° / 52° |
+| 离侧平举 90° 以外（前伸、上举、下垂、身后） | 不变 |
+
+人往后，推力几乎同步加大（K = 1），机械臂基本停在轴前方，不跟着往后走。`(1 − r²)²` 在轴附近很平，推力不会在十几度就衰减。K ≤ 1 时 ∂px'/∂px > 0，映射不翻折（K = 1、R = 80–90°、C = 0–40° 都验证过）。C 越大，J1 每次经过侧平举要扫的角度越小，但正侧平举时偏得也越多。
+
+2026-10-17 只用 `C·(1 − |p|/70°)²`（没有 K 项）、C = 15° 时，人体偏后约 11° 就正好压在 J1 轴上。录包 `slimevr_184309` 侧平举上下晃动，左臂偏后 2–9°、右臂偏后 10–15°，右臂每次直臂穿过 J1 轴，J1 一拍转 200° 以上并多次换支（见下面「验证（2026-10-17，侧平举上下晃动 J1 大转）」）。
+
+经过侧平举时 J1 仍要转约 180°（下垂 q1 ≈ +90° → 上举 q1 ≈ −90°，左臂），这是首选支上做“下垂 → 侧平举 → 上举”必需的；但现在它跟着手臂一起扫过去，不是手臂停着、J1 原地转。
+
+前平举、上举若还朝中线偏，双手会叠在一起；侧平举和下垂看起来正常，是因为那一截偏航只出现在身体前方和头顶。`_spread_yaw` 只在这个范围里把朝向中线的水平偏航转回正前方，u 和 f 转同一个角，屈肘角度不变。侧平举（横向分量明显大于前后）不转。
+
+`base_link`：X 前、Y 左、Z 上。末端是 `left_hand_Link` / `right_hand_Link`（L 大写）。左肩关节名含空格：`left _shoulder_pitch_joint`。
+
+URDF 全 0 是双臂向两侧伸直（T-pose），不是向前。实测正解：左手 `[0, 0.93, 0.01]`（+Y），右手 `[0, −0.93, 0.01]`（−Y）。
+
+## 机械臂构型（URDF 实测）
+
+球肩 + 偏置肘 + 球腕（S-R-S）：
+
+
+| 部位  | 关节                                  | 结论                                      |
+| --- | ----------------------------------- | --------------------------------------- |
+| 肩   | J1 pitch（±Y）、J2 roll（±Z）、J3 yaw（±Y） | 三轴交于肩心 S，残差 0.01 mm；零位 J1、J3 共线         |
+| 肘   | J4（±Z）                              | 与 S-W 连线有 18 mm 垂直偏置；S、W 在同一个垂直于肘轴的平面内  |
+| 腕   | J5 yaw（±Y）、J6 roll（±Z）、J7 pitch（X）  | 三轴交于腕心 W，残差 0.08 mm（URDF 里 0.15 mm 的偏移） |
+
+
+肩心：左 `[0, 0.2394, 0.0125]`，右 `[0, −0.237, 0.0125]`。等效臂长（含偏置）：L1 = |SE| 左 0.2851 / 右 0.2876 m，L2 = |EW| 0.3145 m。可达 |SW| ∈ [0.217, 0.60] m，下限来自肘限位 −145°，上限留 0.05 rad 不完全伸直。
+
+启动日志第一、二行打印这些值和三处残差；URDF 改了以后先看这里。
+
+限位：J1、J3、J5 ±178°，J2 ±120°，J4 [−145°, 60°]，J6 ±60°，J7 ±90°。
+
+## 位置为什么是 0
+
+`/VMC/Ext/Bone/Pos` 里的 `x, y, z` 是 Unity 骨骼的局部平移。SlimeVR 这套骨架没有把臂长写进平移，胸口、大臂、小臂、手的位置一直是 0。这是正常输出，不是脱臼。
+
+动作在四元数里。小臂四元数是相对大臂的局部旋转：肘伸直时它停在绑定姿态，整条臂抬起来只改变大臂四元数。所以只取人的方向，不取人的长度。
+
+## 人体方向怎么算
+
+胸口坐标系内：
+
+- 左大臂方向 = 胸口相对旋转矩阵的第 0 列。
+- 右大臂先把四元数的 x、z 取反，再取第 0 列的反方向。
+- 小臂方向 = 大臂姿态 × 小臂局部旋转，取同一列、同一符号。右臂小臂局部旋转先把四元数的 x、z 取反，再乘上去（否则铰链留在未镜像坐标里，向内弯变向外）。
+- 上述向量再做 `Rx(−90°)`：`(x, y, z) → (x, z, −y)`，然后 `Rz(+90°)`：`(x, y) → (−y, x)`。右臂再把 Y 取反。
+
+`Rx(−90°)` 把竖直轴旋回 −Z。2026-09-28 用 `Rz(+45°)` 修过一次侧平举只到 45°、前伸向中线交叉 45°。2026-10-13 实机上这 45° 还在，所以改成 `Rz(+90°)`，仍加在右臂 Y 取反之前。右臂若不取反，目标伸到身体对侧。
+
+## 目标点和臂角
+
+```text
+E* = S + L1·u            目标肘点
+W* = S + L1·u + L2·f     目标腕心
+```
+
+用的是机械臂自己的 L1、L2，所以机械臂三角形 S-E-W 与人体肩-肘-腕相似：大臂方向、肘弯曲角、弯曲平面都相同。E*、W* 各自 One-Euro（`min_cutoff = 1.5`，`beta = 0.03`）。
+
+臂角：固定 S、W 后肘只能在以 SW 为轴的圆上。人体肘点投影到 ⟂SW 平面：
+
+```text
+n = (E* − S) − ((E* − S)·d̂)·d̂      d̂ = (W* − S)/|W* − S|
+```
+
+n 的方向就是期望肘方向。手臂越直 |n| 越小（|n| = L1·sin∠(u, SW)），方向被噪声主导，所以在臂角上混合：`ψ_new = ψ_prev + g·(ψ_human − ψ_prev)`。|n| ≤ 1.5 cm（约屈肘 6°）时 g = 0，完全保持上一帧；≥ 5 cm（约屈肘 20°）时 g = 1，完全跟人；中间 smoothstep。上一帧方向先平行移动到当前 ⟂SW 平面，SW 转动时臂角不丢。参数 `ELBOW_HOLD_LO_M` / `ELBOW_HOLD_HI_M`。
+
+日志里的 ψ 只用于观察：0° 表示肘在 SW 正下方（参考平面含 −Z），手臂竖直时为 nan。求解不用这个数值，没有参考平面奇异。
+
+## 解析解
+
+`MarvinAnalyticIK.solve_arm`，注释里有逐步推导：
+
+1. **q4：** 余弦定理 `θ = arccos((L1² + L2² − D²)/(2·L1·L2))`。偏置肘下 E 处有向角随 q4 线性变化，`q4 = wrap(±θ − φ0)`，φ0 ≈ −173°（零位也微弯 7°，就是 18 mm 偏置）。人肘只朝一边弯，固定取主分支（屈肘时 q4 为负）。
+2. **肩部姿态：** 在 link3 坐标系里用机械臂自己的 S→W、S→E 建正交标架，在 base 里用目标 SW 和期望肘方向建同样的标架，`R_A = [x_b y_b z_b]·[x_l y_l z_l]ᵀ`。冗余在这一步被人体肘钉死。
+3. **q1 q2 q3：** `G = R_A·R_A0ᵀ = Rot(a1,q1)·Rot(a2,q2)·Rot(a3,q3)`，投影 `P = [a2×a1, a2, a1]` 后是 ZYZ 欧拉分解。q2 正负两支是同一个物理姿态（q1、q3 差 180°）。
+4. **肩奇异（q2 → 0）：** `|sin q2| < 0.15` 时 q1 按 `w = (|sin q2|/0.15)²` 逐渐冻住，再用 Paden-Kahan 子问题 2 精确求 q2、q3。腕心仍精确，只让臂角滞后。
+5. **首选支：** `q2_pref` = `q_home` 的 q2 符号（两臂都是负）。这一支的 q1 = ±178° 对应大臂朝正后方；另一支的 ±178° 对应大臂朝正前方。两支只在 q2 ≈ 0（侧平举）相接。
+6. **选解：** 候选分成连续（肩三轴相对上一帧 ≤ 90°）和大跳（> 90°）。先在连续候选里按代价选：截断后腕心误差（1 mm = 1）、关节跳变、肘偏离人体肘（`20·(e + 10e²)`）、侵入 ±178° 限位 0.25 rad 余量、停在换支窗口里的非首选支（`COST_OFF_PREF`）。连续候选腕心误差 ≤ 3 cm 时只用它。超过时才看大跳：从非首选支换进首选支（一次性）；或接缝区外、首选支内 q1/q3 都不超过半圈的大跳（启动时目标离当前姿态很远）。大跳的落点必须 |sin q2| ≥ 0.05：贴着 J1 轴时 q2 符号没有意义，下一帧就会连续滑到另一支，到前伸再换支甩臂。从首选支换出去、绕远路超过半圈一律不选。都没有就留在上一帧。q4 相对上一帧超过 90° 时也留在上一帧。
+7. **侧平举附近（|sin q2| < `SHOULDER_SEAM_SIN` = 0.35，约 20°）：** 只生成首选支候选。大臂从肩轴后方经过侧平举（下垂 → 后侧 → 上举）时，离上一帧最近的 q1 表示越过了接缝；越过超过 8° 就改朝限位内的那个表示走，每帧最多 0.35 rad，q3 反向补偿——即 q1 从前面绕回半圈。这段大臂离 J1 轴不到 20°，绕行偏差也就这么大。非首选支、|sin q2| ∈ [0.05, 0.30] 的连续候选另加一个同姿态的首选支“孪生解” `(q1∓π, −q2, q3±π)`（q1 + q3 不变，插补时肘不绕大臂转），用于从另一支换回来。
+7. **起点：** 连续性从“前伸、肘朝下、|q1| 最小”的那一支开始（`q_home`）。这一支在下垂、前伸、上举里 q1 离限位最远，也就是上面的首选支。停靠姿态 `Q_SAFE_RAD` 两臂的 q2 都是 −35°，同在首选支上。
+
+腕 `solve_wrist`：手是小臂的子骨骼，局部旋转走和手臂同一套对齐。启动后第一帧手的姿态当作腕的零点。`Rd = B @ delta @ B.T`，B 是 `_WRIST_B`（三列依次是骨骼 X、Y、Z 在腕零位手连杆坐标里的方向）。腕三轴共点，所以 `Rot(c5,q5)·Rot(c6,q6)·Rot(c7,q7) = Rd`，与肩肘无关；投影后是 ZYX 分解。q6 限位 ±60°，另一支 π − q6 在限位外，所以解唯一，q6 = ±90° 的腕奇异也碰不到。q5、q7 沿离上一帧最近的短路径走，再夹进限位。短路径落在 ±178° 外面时停在挡块上，不改走差 2π 的那一侧，否则腕会绕小臂转将近一圈。
+
+腕符号：骨骼 X（沿臂）是腕 yaw，左右都是连杆 +Z。2026-09-30 把 roll、pitch 都翻过一次。2026-10-13 实机仍是朝上→向上、向内翻→向外，所以只再翻 roll（Y），pitch（Z）不动。左腕 Y → 连杆 −Y（roll，内外），Z → 连杆 −X（pitch，上下）。右腕是镜像，这两列取反：Y → +Y，Z → +X。符号只改 `_WRIST_B`。
+
+关节角最后再做一层轻 One-Euro（`min_cutoff = 3`，`beta = 0.4`）。不做 ±π 回绕：J1/J3/J5 限位 ±178°，穿过 180° 的“短路”实机走不了。这一层的输出是离散路点，不是下发值。相邻路点用三次 Hermite 连起来，时间拉长到峰值速度、加速度不超过 `JOINT_VEL_LIMIT` / `JOINT_ACC_LIMIT`。曲线按 500 Hz 采样：RViz 模式发到 `/joint_states`，真机模式发到 `/arm_target_q` 和 `/left/arm_target_q`。`/slimevr/joint_states_raw` 始终是求解原值，真机不要跟。
+
+速度和加速度上限仍然在，只是不再有一个单独的「限速器目标」。以前每个 60 Hz 周期把命令朝逆解结果挪一小步，总线在两步之间一直保持同一个角度，阻抗环看到的是台阶。现在逆解结果只是路点，下发的是曲线上的点。
+
+## 启停
+
+操作命令和话题在上面「操作步骤」第 5 节。进程起来是 **STOP**，不跟动捕。RViz 模式的模型停在 `Q_SAFE_RAD`。真机模式先对齐实测角，发 `home` 才沿曲线走回 `Q_SAFE_RAD`。
+
+`q_safe` 在 `ArmIK.__init__` 里从 `Q_SAFE_RAD` 读入。改停靠姿态只改文件顶部那一个字典，改完重启。不要改回全 0：那是双臂向正侧方伸直，q2 = 0，J1 与 J3 共线，就是肩奇异。`MarvinAnalyticIK.q_home` 是求解连续跟踪用的前伸起点，不是停靠姿态。
+
+## 上真机前的软件保护
+
+这些都在下发的命令上，不在 raw 话题上。RViz 模式里这条命令就是 `/joint_states`。本机真机模式（`drive_real`）把同一条插补曲线拆成 `/arm_target_q` 和 `/left/arm_target_q`，`/joint_states` 留给 `arm_bridge` 的实测角。真机不要订阅 `/slimevr/joint_states_raw`。
+
+- **关节位置：** 命令夹在 URDF 硬限位内侧 0.03 rad，不顶机械止挡。
+- **关节速度：** 肩、肘 15 rad/s，腕 20 rad/s（最初一档的 10 倍）。URDF 里 `velocity="0"` 是导出时空的，不能用。
+- **关节加速度：** 肩、肘 600 rad/s²，腕 1000 rad/s²（按速度的平方放大，×100）。启动跟随和回停靠都从静止加速，没有阶跃。
+- **换支：** 只从非首选支换进首选支（启动时恰好在另一支，或侧平举附近的孪生解），不从首选支换出去。路点经速度/加速度上限插补。腕的 q5、q7 仍只沿短路径夹进 ±178°，不改走差 2π。
+- **看门狗：** 动捕中断就地停。
+- **防穿模（2026-10-18）：** 臂不进躯干、两臂不互穿、腕手不撞本臂肩部，见下一节。
+
+2026-10-13 去掉了躯干盒子、底座圆柱、中线推开，以及「下一拍会进身体或两臂近于 7 cm 就停住」的检查。手可以伸过中线、进入原先的胸口范围，命令不再因此卡住。前平举 / 上举朝中线偏时，`_spread_yaw` 仍会把方向拧回正前方，那不是碰撞检查。2026-10-18 换成按网格的防穿模（下一节），中线和胸口范围仍然不拦。
+
+## 防穿模（2026-10-18）
+
+旧版（`…bak-20261013-before-collision-removal`）太容易触发，原因有三：躯干盒子 x 到 +0.16、y ±0.14，比真实躯干（x ±0.083、y ±0.10）每边大 4–8 cm，底座圆柱半径 0.22 m 从 z = −0.20 往下全挡；任何采样点过中线就算碰；检查包含当前点，一旦进了盒子，往外走也被挡，就一直卡住。
+
+现在的做法（`BodyCollision`，启动时从 URDF 建模，约 0.9 s）：
+
+- **躯干：** `base_link` 网格表面按 z 每 2 cm 切一层，每层取截面 x/y 外包盒；两侧肩座 `*_body_link` 各一个外包盒。胸口一段 x ±0.083、y ±0.063（z 0 到 0.09）/ ±0.10（z −0.05 以下），头部更窄。
+- **臂 ↔ 躯干：** 肩 yaw（大臂）、肘、小臂、腕 roll / pitch、手六个连杆的网格表面每 2 cm 一个点，算到躯干的有符号距离。2 cm 间距对平面漏掉的侵入不到 1 mm。肩 pitch / roll 壳体装在肩座上，不查。
+- **左臂 ↔ 右臂：** 每个连杆沿最长方向每 2 cm 切一片，一片一个外接球（每臂 65 个），两臂所有连杆两两比。球包住网格，非圆截面处偏保守：球间距到余量时，真实网格还隔 1.4–4.1 cm（中位 3.8 cm，录包双手合拢那段实测）。
+- **腕手 ↔ 本臂肩部：** 腕 roll / pitch、手的球对肩 pitch / roll 的球。
+- **判定：** 间距小于 `COLLISION_MARGIN_M`（1 cm）算碰。只和起点比：起点不碰的地方走过去不得进余量；起点已经在余量里（比如真机对齐时就贴着）的地方不得更深。所以离开、沿表面挪都放行。
+- **每拍（`_retarget`，run 和 home 都走）：** 先接好 Hermite，当前点 → 路点的直线（只查前 0.5 rad）和曲线接下来三拍一起查（`clear`）。不碰就照常提交，和不开防穿模完全一样。会碰时，沿关节空间直线往前查（`limit`，前瞻 0.5 rad，步长 0.02 rad，碰点再细分 4 份），路点截在碰之前、末速度 0；两臂互碰时两臂截在同一比例。截后的曲线三拍内仍会碰（速度太快刹不住），先改末速度 0 重接再查，还不行这条臂停在旧曲线此刻的位置（两臂互碰则两条）。
+- **计时（2026-10-18 修）：** 新一段从开始规划那一刻曲线上的点、速度出发，也按那一刻计时。规划期间下发线程照常沿旧曲线走，提交后直接接到新曲线的对应时刻，规划和逆解的耗时不会从曲线上扣掉。
+- **逆解不受影响：** `ArmIK` 继续跟人，只是下发的命令被截。`/slimevr/joint_states_raw` 仍是逆解原值，会穿进去。
+
+参数都在文件顶部「防穿模」一段：`COLLISION_MARGIN_M`、`BODY_SLAB_M`、`ARM_SAMPLE_M`、`SPHERE_SLICE_M`、参与的连杆 `BODY_CHECK_LINKS` / `ARM_CHECK_LINKS` / `SELF_CHECK_PAIRS`、`COLLISION_STEP_RAD`、`COLLISION_LOOKAHEAD_RAD`、`COLLISION_REFINE`。关掉：`--ros-args -p collision_check:=false`。
+
+离线验证：`analysis/collision_check.py`（建模、停靠姿态间距、随机位姿触发比例、筛选和逐点结果对照、耗时），`analysis/sim_collision.py`（人体方向 → 逆解 → 节点的 `_retarget` → 500 Hz 曲线，同一段动作开 / 关防穿模对照，录包需要先 source ROS）。
+
+| 场景（双臂镜像） | 不开：最深穿入 | 开：最深穿入 | 开：触发拍数 / 共 | 人退出来后 | 旧版会挡的拍数 |
+| --- | --- | --- | --- | --- | --- |
+| 屈肘 90°，小臂从前伸扫到横在腹前 | 122 mm | 0 | 172 / 384 | 跟回，误差同不开 | 142 |
+| 下垂，手往身体侧面里插 | 122 mm | 0 | 190 / 384 | 同上 | 210 |
+| 双手身前合拢再交叉 | 122 mm | 0 | 167 / 384 | 同上 | 103 |
+| 手从头顶往脑后压 | 122 mm | 0 | 207 / 384 | 同上 | 156 |
+| 侧平举→上举→前伸→下垂 / 前伸屈肘手到胸前 10 cm / 下垂屈肘端平 | 0 | 0 | 0 | 命令与不开逐拍相同 | 0 |
+| 录包 `slimevr_200143` 前 33 s | 82 mm | 不比起点深（回放起点右手就在躯干里 36 mm） | 左 321 / 右 464，共 3902（主要是 20.9–23.4 s 双手在胸前合拢） | 误差同不开 | 左 92 / 右 233 |
+
+`_retarget` 耗时（含原有的 Hermite 规划约 0.3 ms）：不碰时平均约 1.5 ms（路点离曲线超过 0.5 rad 也一样，只查前 0.5 rad）；贴着身体时平均 3–5 ms，最长约 13 ms。
+
+**2026-10-18 延迟修复。** 录包 `vmc_20261018_155656`：上举过肩时逆解 J1 在 0.6 s 内转了约 145°（5 s、19 s、46 s、49 s、53 s 各一次），命令只按约 20°/s 追，落后 6–10 s；`home`（离停靠 60–70°）走了 3.4 s。真机跟命令只差 0.12 s，整段 `touch 0 hold 0`，不是防穿模拦的。原因是计时：`_ik_once` 在逆解之前取 `now`，`_retarget` 用这个旧时刻采样曲线（往回拨）、规划时冻住下发、提交后又从提交时刻起算，每拍的逆解 + 发 TF + 防穿模时间都从曲线上丢掉，曲线只在「提交 → 下一拍开始」之间前进。路点离曲线超过 0.5 rad 时 `clear` 直接判否、走更慢的 `limit`，每拍超过 8.3 ms，下一拍紧接着开始，曲线几乎不动，越落后越慢；两臂差都缩回 0.5 rad 以内才一下跟上。现在按上面「计时」一条接曲线，`clear` 也处理超过前瞻的路点。`analysis/realtime_home.py` 按节点的线程结构实时跑（真实时钟、500 Hz 下发、逆解耗时用 sleep 模拟）：
+
+| 场景 | 改之前（`…bak-20261018-before-latency-fix`，逆解 4 ms） | 现在（逆解 4 ms / 7 ms） |
+| --- | --- | --- |
+| 从录包 66.08 s 回停靠，差 74° | 15 s 未到 | 0.13 s / 0.14 s |
+| 录包 4.4 s → 6.0 s 的上举换支，差 145° | 15 s 未到 | 0.25 s / 0.26 s |
+| 从停靠冲向插进躯干 6–8 cm 的姿态 | 1.5 s 内没走到身体边 | 停在身体外，下发曲线不比起点深（0.0 mm） |
+
+下发相邻两点（2 ms）最大变化约 2.3°，就是腕 20 rad/s 的上限，切换新旧曲线处没有跳变。`analysis/sim_collision.py` 各场景结果与上表相同。改之前的脚本在 `vmc_receiver.py.bak-20261018-before-latency-fix`，文档在 `VMC_TRAC_IK.md.bak-20261018-before-latency-fix`。启动时停靠姿态 `Q_SAFE_RAD` 离躯干最近 22 cm、两臂相距 20 cm；若改了停靠姿态而它碰到模型，启动日志会警告。
+
+2026-10-16：画圆「前伸→下垂」时硬拒换支会让 q1 钉在 ±178°（见上），改为误差超限才换支。2026-10-17：那次换支在 q2 ≈ ±90° 发生，会让整臂甩到侧平举，改为固定首选支（见「解析解」第 5–7 条）。随后发现侧平举处 J1 原地大转，又加了侧平举前推（见「当前链路」下的「侧平举前推」），改之前的脚本在 `vmc_receiver.py.bak-20261017-before-side-deflect`，文档在 `VMC_TRAC_IK.md.bak-20261017-before-side-deflect`。之后 `SIDE_DEFLECT_DEG` 改成 15°，侧平举上下晃动时右臂直臂穿过 J1 轴，又给前推加了偏后加推、大跳落点限制，改之前在 `vmc_receiver.py.bak-20261017-before-asym-deflect` / `VMC_TRAC_IK.md.bak-20261017-before-asym-deflect`。
+
+上真机还要另做：硬件急停；驱动器跟随误差超限断电。真机模式在对齐实测角之前不下发，所以不用先把臂摆到停靠姿态。发 `home` 时会从当前角沿曲线走过去。2026-10-01 已把软件速度提到最初一档的 10 倍（见上面 `JOINT_VEL_LIMIT` / `JOINT_ACC_LIMIT`）。`arm_bridge` 的硬件速度、加速度仍是 40%。
+
+## 已知限制（硬件决定）
+
+- **T-pose 奇异：** 手臂向正侧方伸直正好是零位，J1、J3 共线（万向节锁）。目标在侧方绕一小圈，J1/J2 壳体就要转一大圈；大臂和腕心仍连续、精确。2026-09-30 实测 40 s 右臂停在 T-pose 附近，q1、q3 各累计约 800°。上实机需要关节速度限制。
+- **J1/J3/J5 ±178°：** 短路径越限仍停在挡块，不改走差 2π。侧方奇异里 q1、q3 仍会一小步一小步反向同转（2026-09-30 那 40 s 里各累计约 800°）；那是每拍都小于 90° 的连续转动。
+- **首选支的接缝在身后（2026-10-17）：** 大臂伸到身体正后方、且离侧平举超过约 20° 时，q1 停在 ±178°，不换到另一支去够。
+- **绕侧平举轴画圈要求 J1、J3 每圈各转一整圈：** 上举 → 前伸 → 下垂 → 侧平举 → 上举这一圈绕着 J1 轴（侧平举方向）转了一周。不扭转的走法要 q1 +360°、q3 −360°，两者都只有 ±178°。现在的做法是在侧平举附近让 q1、q3 反向各转半圈退回来，这要求 q3 有半圈余量。
+- **侧平举前推的代价（2026-10-17）：** 机械臂的侧平举比人体偏前 15°（人偏后时机械臂基本停在轴前 9–13°）。人体偏后约 34° 时机械臂才落到 J1 轴上。
+- **侧平举附近上下晃动，J1 仍要扫一大段：** 大臂在侧平举附近只有绕 J1 转才能上下动。机械臂从轴前 x° 经过、上下各晃 h° 时，J1 每次约扫 2·atan(h/x)；x ≈ 11°、h ≈ 30° 时约 140°，J3 反向扫差不多的角度。这是连续扫过，不是原地绕圈；想再小只能加大 `SIDE_DEFLECT_DEG`。关节 One-Euro 跟不上这么快的 J1/J3，命令腕心会滞后 5–9 cm。
+- **直臂时肘的弯曲平面逐圈漂移（未解决；加了侧平举前推后不再导致换支，只剩 q3 顶 ±178° 时 5–14 cm 的腕心误差）：** 手臂接近伸直时（`ELBOW_HOLD_LO_M` 以下），肘方向沿用上一帧，相当于在球面上平行移动。上面那一圈围住约 π 球面度，每圈肘方向相对手臂自转约 180°，q3 被一圈圈推向 ±178°。q3 顶住时，侧平举处的半圈退回做不完，手臂会落到另一支，到前伸再换一次支（又是整臂经过侧平举）。离线仿真里直臂画圆约每两圈出现一次。根治需要用上臂追踪器的轴向旋转（人的肱骨旋转）决定直臂时的弯曲平面，而不是保持上一帧。
+- **上举且小臂朝后弯（手在脑后）：** 首选支上要 q3 ≈ 180°，超出限位，q3 停在 ±178°，腕心误差约 10–17 cm。
+- **J2 ±120°：** 手伸过胸口中线约 30° 以上超出工作空间，截断，不翻肘。
+- **肘：** 肘限位 −145°，对应人屈肘约 138°；再屈 |SW| 被夹在下限。
+- **防穿模只认 URDF 里的网格（2026-10-18）：** 手爪、线缆、末端工具不在 URDF 里，不受保护。真机阻抗跟随有滞后和过冲，1 cm 余量只盖住软件这一侧。
+- **防穿模是“停住”，不是“贴着滑”：** 人继续往身体里推时，命令停在第一次碰到的位置，等人退回到能沿直线走开的地方才继续。两臂互碰同理，两臂一起停。
+- **两臂互碰偏保守：** 外接球在非圆截面处比网格胖，双手最近只能靠到真实间距约 2–4 cm。要靠得更近只能减小 `COLLISION_MARGIN_M`（躯干一侧也跟着变）。
+
+
+
+## 验证（2026-09-30）
+
+
+| 测试                        | 结果                                    |
+| ------------------------- | ------------------------------------- |
+| 6000 组随机位姿，正解 → 逆解 → 正解   | 位置 ≤ 0.22 mm（URDF 腕轴不共点），姿态 0.001°    |
+| 下垂 / 前伸 / 侧举 / 屈肘 / 上举关键帧 | 每帧步长 ≤ 0.26 rad，腕心 ≤ 2 mm，肘落在人体肘上     |
+| 实机 SlimeVR 直连             | IK 100%，腕心误差 0 mm，tick 平均 6 ms，无 skip |
+
+
+## 验证（2026-10-16，画圆卡住）
+
+录包 `slimevr_200143`：前段循环侧平举→上举→前伸→下垂；约 20 s 后乱动，分析只用前段。
+
+| 测试 | 结果 |
+| --- | --- |
+| 原逻辑（硬拒换支）前伸→下垂 | q1 顶 ±178° 约 1.5–1.9 s；`IK 0%–2%`，腕心 err 约 700–900 mm；`raw` 与目标不同步 |
+| 新逻辑离线回放同一目标/肘轨迹 | 各圈 DOWN 段腕心误差约 0–30 mm；偶发 `branch` 数帧后 q1 离开限位，不再整段钉死 |
+
+
+## 验证（2026-10-17，先甩到侧平举再下落）
+
+`analysis/sim_branch.py`：逆解 → 关节 One-Euro → Hermite（500 Hz）→ 正解，命令腕心对照目标腕心。「大换支」指 |q2| > 60° 时换支（整臂经侧平举甩过去）。
+
+| 测试 | 10-16 版 | 10-17 版 |
+| --- | --- | --- |
+| 录包 `slimevr_200143` 0–20 s，左臂 | 大换支 3 次，命令腕心最大偏差 859 mm | 大换支 0 次，最大 314 mm（经过侧平举时的绕行） |
+| 同上，右臂 | 大换支 3 次（另有 2 次中等），最大 852 mm | 大换支 0 次，最大 356 mm |
+| 前伸→下落、上举→前伸→下落、斜上→下落（首选支起步） | 上举起步时大换支 1 次，约 890 mm | 0 次，≤ 50 mm |
+| 侧平举→前伸→下落 | 大换支 1 次，814 mm | 侧平举处小换支（q2 ±3°），218 mm |
+| 直臂画圆 3 圈（侧平举正侧 / 偏上 / 偏下 / 偏前 / 偏后） | 每 3 圈大换支 2–4 次 | 偏前：0 次；其余：每 3 圈 1–2 次（见「已知限制」q3 余量） |
+| 求解耗时 | 单臂 p99 约 2 ms | 单臂 p99 约 0.5–1 ms |
+
+
+## 验证（2026-10-17，侧平举时肩部关节大幅转动）
+
+现象：侧平举时“肩部第二个关节”目测转 360° 左右。实际是 J1（肩 pitch）在转，J2 的壳体装在 J1 上跟着转；J2 本身每次只动十几到一百多度（限位 ±120°）。上一版的接缝区“从前面绕回”每经过一次侧平举就让 J1 转半圈以上，手臂停在侧平举附近时还会随噪声来回绕。
+
+表里是命令轨迹上 J1 的累计转动；「侧平举附近」指 |sin q2| < 0.35（大臂离 J1 轴约 20° 以内）。
+
+| 测试 | 前推之前（`…bak-20261017-before-side-deflect`） | 加侧平举前推 |
+| --- | --- | --- |
+| 录包 0–20 s 左臂 | J1 全程 2415°，侧平举附近 1626°；命令腕心最大偏差 314 mm | 全程 1397°，侧平举附近 334°；无换支；183 mm |
+| 录包 0–20 s 右臂 | 全程 1922°，侧平举附近 1121°；356 mm | 全程 1344°，侧平举附近 450°；1 次小换支（q2 ±4°）；214 mm |
+| 直臂画圆 3 圈 × 5 种侧平举偏差 × 正反向 × 两臂 | 大换支每 3 圈 1–3 次（偏前除外）；侧平举附近 J1 260–1135° | 大换支 0 次；侧平举附近 J1 0–67°（偏后 10° 时 310–490°，即每圈约 100–160° 的正常扫过） |
+| 屈肘 15° 画圆 3 圈 | — | 大换支 0 次；q3 顶限位时腕心误差约 17 cm |
+| 上举→前伸→下落、侧平举→前伸→下落、下垂→侧平举→上举→前伸→下落 | — | 无换支，命令腕心 ≤ 50 mm |
+
+录包回放里余下的腕心误差（左 ≤ 77 mm、右 ≤ 135 mm，合计 2–3 s）都出现在 q3 顶 ±178° 时，见「已知限制」里的直臂肘平面漂移。
+
+以上是 `SIDE_DEFLECT_DEG = 30` 时的结果。
+
+## 验证（2026-10-17，侧平举上下晃动 J1 大转）
+
+录包 `slimevr_184309`：第 3 s 到结束前 3 s 双手侧平举、上下晃动，手臂几乎伸直（屈肘 0–1°）。当时 `SIDE_DEFLECT_DEG = 15`、没有偏后加推。录包里的目标已经过前推，`analysis/replay_184309.py` 先反解回人体方向，再按新旧代码重跑逆解 + 插补（先跑 `analysis/bag_184309.py` 导出数据）。统计 3–13 s。
+
+| 测试 | 改之前（`…bak-20261017-before-asym-deflect`） | 加偏后加推 + 大跳落点限制 |
+| --- | --- | --- |
+| 录包原值（`/slimevr/joint_states_raw`） | J1 累计 左 2192° / 右 3805°，单帧最大跳 275° / 200° | — |
+| 回放左臂 | J1 1293°，单帧最大 23°，大臂最近离轴 0°，命令腕心最大 211 mm | J1 1061°，单帧最大 5°，最近离轴 8°，86 mm |
+| 回放右臂 | J1 2489°，单帧最大 259°，换支 5 次，344 mm，> 3 cm 占 49% | J1 1093°，单帧最大 6°，最近离轴 7°，换支 0 次，85 mm，> 3 cm 占 11% |
+| 录包 `slimevr_200143` 0–20 s 右臂 | 换支 2 次（一次 q2 ±86°，整臂甩），851 mm | 换支 0 次，176 mm |
+| 同上，左臂 | 无换支，> 5 cm 共 1.2 s | 无换支，> 5 cm 共 2.8 s（乱动段 q3 顶 +178° 约 1.8 s，腕心差 5–7 cm） |
+| 直臂画圆 3 圈，侧平举偏后 10°（正反向 × 两臂） | 每 3 圈大换支 1 次，约 880 mm；侧平举附近 J1 880–1060° | 0 次，约 220 mm；侧平举附近 J1 266° |
+| 屈肘 15° 侧平举→上举→前伸→下垂 × 3 | 侧平举处 q3 顶限位后跳到 q2 ≈ 0，滑到另一支，前伸处大换支，807 mm | 不换支；q3 顶限位那一圈腕心差约 13 cm，持续约 4 s |
+| 其余 70 个合成场景 | — | 换支次数不变；最大误差最多多 17 mm，> 5 cm 时长最多多 0.1 s |
+
+回放里余下的腕心误差 raw 为 0，是关节 One-Euro 跟不上 J1/J3 快速扫过造成的滞后。
+
+
+
+
+## 日志和排查
+
+每 2 s 一行，开头是状态：`STOP` / `RUN` / `HOME` / `STALE`。后面是 `Left IK 100% ψ 92° q4 -24° err 0 mm spread N side K branch M touch T hold H ... ik mean/p95/max ms skip N cmd N Hz`。`spread` 是这一窗里前平举 / 上举被拧回正前方的帧数。`side` 是这一窗里侧平举前推起作用的帧数（大臂离侧平举 90° 以内）。`branch` 是这一窗里换支的帧数（侧平举附近换进首选支，或连续候选误差 > 3 cm 时的大跳）。`touch` 是防穿模把路点截在碰之前的拍数，`hold` 是截了仍刹不住、原地停住的拍数（2026-10-18）。不再有 `guard` 和 `block`。
+
+- `touch`：人做贴身、合手、抱胸之类动作时非零正常。正常大动作里也一直非零，先看启动日志的防穿模模型是否合理，再用 `analysis/sim_collision.py` 复现。
+- `hold`：偶尔一两拍正常；持续增加说明命令一直在高速撞向身体，或真机对齐时就压在模型里。
+
+- `IK %`：腕心误差 ≤ 3 cm 的比例；掉下来说明目标常在工作空间外（看 J2 / 肘限位），或连续支贴限尚未换支成功。
+- `err`：截断到限位后的腕心误差。
+- `branch`：侧平举附近偶尔非零正常。前伸→下落时非零、同时整臂往侧平举甩，说明之前落在了另一支上（看 `/slimevr/joint_states_raw` 的 q2 是否为正），多半是 q3 贴限位导致侧平举处没换成，见「已知限制」。
+- `ik` 的 p95 长期高于 8 ms（120 Hz 的周期），或 `skip` 一直增加，才是逆解周期没稳住。`cmd` 应接近 500 Hz。2026-10-18 起超时只让路点变稀，曲线不再因此落后。
+- 命令明显落后于人：用 `analysis/lag_20261018.py <录包>` 分开看「逆解原值 → 命令」和「命令 → 实测」各落后多少。
+- 录包时 `ros2 topic pub --once` 只等到 1 个订阅者就发，`ros2 bag record` 先连上时节点会收不到（2026-10-18 第一次 `home` 就丢了）。录包时加 `-w 2`，或直接在接收器终端按 `h`。
+
+额外 TF：`slimevr/ik_target_{Left,Right}` 是目标腕心，`slimevr/elbow_target_{Left,Right}` 是目标肘点，RViz 里直接对照机械臂肘看臂角。
+
+RViz 模式由接收器按 500 Hz 把插补曲线发到 `/joint_states`。真机模式改发 `/arm_target_q` 与 `/left/arm_target_q`，`/joint_states` 是 `arm_bridge` 的实测（50 Hz）。`robot_state_publisher` 只在收到关节状态后才发活动关节的 TF。
+
+RobotModel 红字 `No transform from [left_elbow_link] to [base_link]`（肩、肘、腕、手同样），画面只剩躯干：`/joint_states` 里还没有这 14 个活动关节。`use_gui:=false` 时 launch 会用 `hold_arm_joints.py` 先发停靠姿态。已经开着的 RViz 补跑该脚本即可，见「操作步骤」第 2 节。接收器或 `arm_bridge` 开始发关节角后，这个脚本会自己退出。
+
+录包命令在「操作步骤」第 7 节。
+
+RViz 报 `Failed to create an OpenGL context` / `BadValue`，同时 SlimeVR 姿势界面报「WebGL初始化失败」：两边都是 GLX 建上下文失败，不是 launch 脚本改了图形环境。2026-10-11 这次是驱动版本对不上。内核里仍加载着 NVIDIA 595.84（机器已连续开机），用户态库已在 2026-10-10 升到 595.99.02，`nvidia-smi` 为 `Driver/library version mismatch`。重启后新内核模块才会加载，RViz 和 SlimeVR 的 3D 界面一起恢复。

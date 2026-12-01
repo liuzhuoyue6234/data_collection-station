@@ -1,0 +1,46 @@
+# 录制预设（STATION_DESIGN.md 12.3）。预设只是初始勾选，界面上还能单独增减。
+#
+#   streams   传感器数据流 <传感器>.<流>（sensors.yaml）。传感器没启用时跳过，episode.json 里记下
+#   topics    不属于某个传感器的话题（TF、URDF、可视化、系统）
+#   extends   先取另一份预设的内容，再加上本文件的
+#
+# 展示：每个传感器都有画面、模型实时动。雷达点云按原始 10 Hz 录（2026-11-13 决定不降频）。
+
+label: 展示（默认）
+description: 机械臂、动捕、手和手套全录；头部彩色 + 两腕双路红外压缩图；雷达点云；station 的可视化话题。不录深度和雷达原始包。
+
+streams:
+  - arms.joints
+  - arms.command
+  - arms.enabled
+  - mocap.bones
+  - mocap.ik
+  - mocap.events
+  - mocap.diag
+  - inspire_hand.command
+  - linker_hand.command
+  - linker_hand.state
+  - linker_hand.info
+  - gloves.left
+  - gloves.right
+  - head_camera.color
+  - left_wrist_camera.infra1
+  - left_wrist_camera.infra2
+  - right_wrist_camera.infra1
+  - right_wrist_camera.infra2
+  - lidar.points
+
+topics:
+  - /tf
+  - /tf_static
+  - /robot_description
+  - /inspire_hand/joint_states
+  - /linker_hand/joint_states
+  - /inspire_hand/joint_states_source
+  - /linker_hand/joint_states_source
+  - /inspire_hand/robot_description
+  - /linker_hand/robot_description
+  - /slimevr/skeleton/markers
+  - /station/compare/markers
+  - /diagnostics
+  - /rosout

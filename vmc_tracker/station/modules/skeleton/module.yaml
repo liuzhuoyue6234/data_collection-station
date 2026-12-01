@@ -1,0 +1,13 @@
+name: skeleton
+class: SkeletonModule
+description: 火柴人。订阅 SlimeVR SolarXR 骨骼数据流，换到 base_link 后发 MarkerArray 和 TF；在机械臂两肩画 SlimeVR 骨架与 vmc_receiver 理解的方向对照箭头。
+depends_on: [ros_gateway]
+capabilities:
+  skeleton.snapshot: 最新骨骼（base_link 方向）和 /slimevr/human_dirs
+  skeleton.ui_bones: 上位机 3D 火柴人用的已摆放 head/tail
+  skeleton.frame: SlimeVR → base_link 的换算（含朝向修正）
+events:
+  slimevr.reset_seen: SlimeVR 广播的 reset 通知（GUI、快捷键、敲击触发的；WebSocket JSON 动作不广播）
+actions:
+  skeleton.set_placement: 火柴人摆放 side（并排）/ overlay（叠加）
+  skeleton.set_yaw: 手动设 SlimeVR → base_link 的朝向修正（度）。通常由 Mounting reset 自动求

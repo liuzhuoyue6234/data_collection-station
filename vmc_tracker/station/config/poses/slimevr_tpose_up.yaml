@@ -1,0 +1,93 @@
+# SlimeVR 标定向导（STATION_DESIGN.md 7.3、7.4），对应 vrconfig.yml 的 resetsConfig.mode = TPOSE_UP：
+# Full reset 用 I 姿，Mounting reset 用 T 姿。以后改 reset 模式，复制这份改姿势和阈值，
+# 在 station.yaml 的 calibration.pose_file 里换文件名。
+#
+# 方向都在 base_link 下：X 前、Y 左、Z 上。角度单位度，时间单位秒。
+
+reset_mode: TPOSE_UP
+
+# 每次 reset 前：先给 prepare_s 摆姿势（不检测），再要求连续 hold_s 保持不动才发 reset。
+# 「不动」= 各骨骼方向偏离保持开始时都不超过 max_drift_deg；动了只把保持计时清零，
+# timeout_s 内一直没保持住向导才停下。
+stillness:
+  prepare_s: 5.0
+  hold_s: 3.0
+  max_drift_deg: 8.0
+  timeout_s: 60.0
+  parts: [CHEST, LEFT_UPPER_ARM, LEFT_LOWER_ARM, RIGHT_UPPER_ARM, RIGHT_LOWER_ARM]
+
+# reset 发出后短暂停一下再采样（Mounting 用来求朝向修正），之后响长音「可以放下」。
+# 完整标定不再做姿势对错判定；check 段只给「仅验证」和归档文档用。
+full_reset:
+  title: Full reset（I 姿）
+  instructions: 站直，双臂自然下垂贴身，掌心朝内，和机器人朝同一个方向站。先 5 秒摆姿势，再连续 3 秒保持不动后发 reset；发完后短确认，听到长音再动。
+  settle_s: 0.3
+  confirm_s: 0.6
+  check:                         # 归档 / 仅验证参考：大臂、小臂朝下
+    max_err_deg: 10.0
+    targets:
+      LEFT_UPPER_ARM: [0, 0, -1]
+      LEFT_LOWER_ARM: [0, 0, -1]
+      RIGHT_UPPER_ARM: [0, 0, -1]
+      RIGHT_LOWER_ARM: [0, 0, -1]
+
+mounting_reset:
+  title: Mounting reset（T 姿）
+  instructions: 双臂向两侧平举成一条水平线，手臂伸直，掌心朝下。手臂抬平后才开始 3 秒保持；发完 reset 后短确认，听到长音再放下。
+  settle_s: 0.3
+  confirm_s: 0.6
+  # 保持计时前先看手臂抬平没有（仰角不受 mounting 影响，reset 之前就能判），没抬平不开始计时。
+  pose_gate_max_elevation_deg: 25.0
+  # 朝向修正：用 T 姿两臂连线把 SlimeVR 的水平朝向对到 base_link（左臂 +Y）。
+  heading_from_tpose: true
+  check:                         # 归档 / 仅验证参考：左臂 +Y、右臂 −Y
+    max_heading_err_deg: 10.0
+    max_elevation_deg: 25.0
+    targets:
+      LEFT_UPPER_ARM: [0, 1, 0]
+      LEFT_LOWER_ARM: [0, 1, 0]
+      RIGHT_UPPER_ARM: [0, -1, 0]
+      RIGHT_LOWER_ARM: [0, -1, 0]
+
+# 动态验证（仅 verify_only）。完整标定不再跑这些项。
+# 详见 station/docs/slimevr_calib_validation_archived.md。
+dynamic:
+  prepare_s: 5.0
+  items:
+    - id: forward_raise
+      title: 前平举
+      instructions: 从 I 姿把双臂抬到正前方水平，手臂伸直，保持 2 秒。
+      kind: forward_raise
+      capture_s: 4.0
+      elevation_tol_deg: 20.0     # 大臂仰角在 ±这个范围内才算「抬平了」
+      min_samples: 15
+      max_err_deg: 10.0           # 大臂、小臂和 +X 的夹角
+    - id: elbow_flex
+      title: 前平举屈伸肘
+      instructions: 保持大臂前平举，反复屈肘、伸肘（小臂往上弯到 90° 左右再伸直）。
+      kind: elbow_flex
+      capture_s: 6.0
+      elevation_tol_deg: 25.0
+      min_elbow_range_deg: 40.0   # 屈肘幅度不够就判为没做
+      max_err_deg: 10.0           # 小臂偏出「大臂所在竖直面」的角度（95 分位）
+    - id: forearm_twist
+      title: 前臂旋转
+      instructions: 前平举，掌心交替朝上、朝下翻转几次，大臂小臂尽量不动。
+      kind: forearm_twist
+      capture_s: 6.0
+      min_twist_deg: 60.0         # 手转动幅度不够就判为没做
+      max_err_deg: 20.0           # 手的转轴和小臂方向的夹角（中位数）
+      max_forearm_drift_deg: 15.0 # 小臂方向变化（最大）
+    - id: bow
+      title: 鞠躬
+      instructions: 双臂自然下垂，上身向前倾约 30°，停 2 秒再直起来。
+      kind: bow
+      capture_s: 5.0
+      min_tilt_deg: 20.0
+      max_err_deg: 10.0           # 胸口前倾方向的侧向偏角（中位数）；后续评估 T 姿胸部 mounting 用（7.6）
+    - id: receiver_compare
+      title: 与 vmc_receiver 对照
+      instructions: 自动：用上面几项采集的数据，比较 SlimeVR 骨架和 vmc_receiver 理解的方向。
+      kind: compare
+      required: true              # vmc_receiver 没在跑（没有 /slimevr/human_dirs）时这项判不通过
+      max_err_deg: 5.0            # 95 分位

@@ -1,0 +1,21 @@
+name: teleop
+class: TeleopModule
+description: 机械臂 RUN / STOP / HOME / reseed；两臂反馈新鲜度、对齐状态、遥操状态监测；断电 / 失联检测（默认：无数据、控制器 ping；可选冻值）与恢复。
+depends_on: [ros_gateway]
+interlock:
+  arm.link_ok: 两臂实测关节角都在 0.5 s 内更新过
+  arm.seeded: vmc_receiver 已与两臂实测对齐
+  arm.stopped: 机械臂处于 STOP / 等待对齐
+  arm.not_estopped: 未处于急停 / 断电状态（检测到 ARM_LOST 后为假，「恢复」完成后为真）
+events:
+  arm.lost: 检测到断电 / 失联（已自动发 stop）
+  arm.recovered: 恢复流程完成，停在 STOP
+actions:
+  arm.run: 开始跟随动捕（过互锁）
+  arm.stop: 原地停止跟随（任何时候都允许）
+  arm.home: 沿曲线回停靠姿态（过互锁）
+  arm.reseed: vmc_receiver 用实测角重新对齐（先停，过互锁）
+  arm.recover: 断电恢复：等实测稳定 → reseed → 两臂对齐 → 两臂上使能 → STOP
+  arm.clear_lost: 实测正常时直接清除 ARM_LOST（误报用，不上使能）
+  arm.stop_then_hold: 发 stop 后等 0.3 s；arm_stack 停止前调用
+  arm.set_params: 改机械臂 launch 参数（hw_speed_ratio 等）；改了要重启 arm_stack

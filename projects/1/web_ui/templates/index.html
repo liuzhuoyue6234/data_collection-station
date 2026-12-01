@@ -1,0 +1,1690 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>双灵巧手协同遥操与数字孪生系统</title>
+    <style>
+        :root {
+            --primary-cyan: #00f3ff;
+            --primary-blue: #0066ff;
+            --primary-orange: #ff9900;
+            --primary-green: #00ff88;
+            --bg-dark: #020b14;
+            --bg-panel: rgba(2, 18, 36, 0.85);
+        }
+        
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            font-family: 'Inter', 'Segoe UI', -apple-system, sans-serif;
+            background-color: var(--bg-dark);
+            color: #ffffff;
+            overflow: hidden;
+        }
+
+        .grid-bg {
+            position: absolute;
+            bottom: -20%;
+            left: -50%;
+            width: 200%;
+            height: 80%;
+            background-image: 
+                linear-gradient(rgba(0, 243, 255, 0.15) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 243, 255, 0.15) 1px, transparent 1px);
+            background-size: 50px 50px;
+            transform: perspective(600px) rotateX(60deg);
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .container {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100%;
+            padding: 25px 40px;
+            box-sizing: border-box;
+        }
+
+        .header {
+            text-align: center;
+            margin-top: 5px;
+            margin-bottom: 25px;
+        }
+
+        .header h1 {
+            font-size: 2.2rem;
+            font-weight: 700;
+            letter-spacing: 3px;
+            margin: 0;
+            text-shadow: 0 0 15px rgba(0, 243, 255, 0.6);
+            background: linear-gradient(135deg, #ffffff 40%, var(--primary-cyan) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header .subtitle {
+            margin: 6px 0 0 0;
+            color: #8faec5;
+            font-size: 0.95rem;
+            letter-spacing: 1px;
+        }
+
+        .header .badge-container {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        .badge-pill {
+            font-size: 0.75rem;
+            padding: 3px 10px;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(0,0,0,0.4);
+        }
+
+        .main-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            max-width: 1450px;
+            flex: 1;
+            gap: 20px;
+            min-height: 0;
+        }
+
+        /* Center Model and Visualizer */
+        .center-model {
+            flex: 1.8;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            min-height: 0;
+            width: 100%;
+        }
+
+        /* Dual Hands Visualizer Layout (左右手并排卡片展示) */
+        .dual-hands-wrapper {
+            display: flex;
+            gap: 16px;
+            width: 100%;
+            justify-content: center;
+            align-items: stretch;
+            max-height: 56vh;
+            margin-bottom: 5px;
+            box-sizing: border-box;
+        }
+
+        .hand-visual-card {
+            flex: 1;
+            max-width: 48%;
+            background: rgba(2, 16, 32, 0.75);
+            border-radius: 14px;
+            border: 1px solid rgba(0, 243, 255, 0.22);
+            box-shadow: 0 0 25px rgba(0, 243, 255, 0.08);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 12px;
+            box-sizing: border-box;
+            position: relative;
+            transition: all 0.35s ease;
+            backdrop-filter: blur(8px);
+        }
+
+        .hand-visual-card.left-card {
+            border-color: rgba(255, 170, 0, 0.35);
+            box-shadow: 0 0 25px rgba(255, 170, 0, 0.12);
+        }
+
+        .hand-visual-card.right-card {
+            border-color: rgba(0, 255, 102, 0.35);
+            box-shadow: 0 0 25px rgba(0, 255, 102, 0.12);
+        }
+
+        .hand-visual-card.active-target {
+            transform: scale(1.02);
+            box-shadow: 0 0 35px rgba(0, 243, 255, 0.4);
+            border-color: var(--primary-cyan) !important;
+        }
+
+        .hand-visual-card.dimmed {
+            opacity: 0.32;
+            filter: grayscale(0.6);
+            transform: scale(0.97);
+        }
+
+        .hand-card-header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 4px 6px;
+            box-sizing: border-box;
+            font-size: 0.8rem;
+        }
+
+        .hand-tag.tag-inspire {
+            color: #ffaa00;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.82rem;
+            letter-spacing: 0.5px;
+        }
+
+        .hand-tag.tag-linker {
+            color: #00ff66;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.82rem;
+            letter-spacing: 0.5px;
+        }
+
+        .hand-dof-badge {
+            font-size: 0.68rem;
+            color: #8899aa;
+            background: rgba(255,255,255,0.06);
+            padding: 2px 7px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .hand-img-inner {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            flex: 1;
+            padding: 4px 0;
+            min-height: 220px;
+        }
+
+        .hand-img-inner img {
+            max-width: 95%;
+            max-height: 42vh;
+            filter: drop-shadow(0 0 18px rgba(0, 243, 255, 0.35));
+            animation: float 4s ease-in-out infinite;
+            mix-blend-mode: screen; 
+            border-radius: 12px;
+            transition: all 0.3s;
+        }
+
+        .hand-card-footer {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            font-size: 0.72rem;
+            color: #8899aa;
+            padding: 4px 0 2px 0;
+            border-top: 1px solid rgba(255,255,255,0.06);
+        }
+
+        /* MuJoCo 仿真流视窗 */
+        .sim-stream-wrapper {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            max-height: 56vh;
+        }
+
+        .sim-stream-wrapper img {
+            max-width: 90%;
+            max-height: 48vh;
+            filter: drop-shadow(0 0 25px rgba(0, 243, 255, 0.4));
+            border-radius: 14px;
+            transition: all 0.3s;
+        }
+
+        .sim-interactive-hint {
+            margin-top: 6px;
+            font-size: 0.72rem;
+            color: #00f3ff;
+            background: rgba(0, 243, 255, 0.1);
+            padding: 3px 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(0, 243, 255, 0.25);
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+
+        /* Center HUD Status Card */
+        .teleop-hud {
+            margin-top: 15px;
+            background: rgba(2, 18, 36, 0.8);
+            border: 1px solid rgba(0, 243, 255, 0.3);
+            border-radius: 8px;
+            padding: 8px 16px;
+            display: flex;
+            gap: 25px;
+            align-items: center;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.1);
+            font-size: 0.85rem;
+        }
+
+        .hud-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .hud-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #666;
+            box-shadow: 0 0 5px #666;
+        }
+        .hud-dot.online {
+            background: var(--primary-green);
+            box-shadow: 0 0 8px var(--primary-green);
+        }
+
+        /* Action Panels Container */
+        .action-panel-wrapper {
+            flex: 1.3;
+            display: flex;
+            justify-content: flex-end;
+            position: relative;
+            max-height: 72vh;
+        }
+
+        .action-panel {
+            display: none;
+            flex-direction: column;
+            gap: 14px;
+            align-items: flex-end;
+            animation: slideIn 0.3s ease-out forwards;
+            width: 100%;
+            max-width: 440px;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+        
+        .action-panel.active {
+            display: flex;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        /* Controls / Inputs */
+        .cyber-select {
+            background: rgba(0, 102, 255, 0.12);
+            border: 1px solid var(--primary-cyan);
+            color: var(--primary-cyan);
+            padding: 9px 12px;
+            font-size: 0.92rem;
+            width: 100%;
+            box-sizing: border-box;
+            outline: none;
+            box-shadow: inset 0 0 10px rgba(0, 243, 255, 0.1);
+            backdrop-filter: blur(5px);
+            font-family: inherit;
+            border-radius: 4px;
+        }
+        
+        .cyber-select option {
+            background: var(--bg-dark);
+            color: var(--primary-cyan);
+        }
+
+        .cyber-label {
+            color: #a0b0c0;
+            font-size: 0.85rem;
+            width: 100%;
+            text-align: left;
+            margin-bottom: 3px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .cyber-group {
+            width: 100%;
+            background: rgba(0, 20, 40, 0.5);
+            border: 1px solid rgba(0, 243, 255, 0.15);
+            padding: 12px;
+            border-radius: 6px;
+            box-sizing: border-box;
+            margin-bottom: 5px;
+        }
+
+        .cyber-btn {
+            position: relative;
+            background: rgba(0, 102, 255, 0.15);
+            color: white;
+            border: 1px solid var(--primary-cyan);
+            padding: 10px 24px;
+            cursor: pointer;
+            outline: none;
+            width: 100%;
+            box-sizing: border-box;
+            text-align: left;
+            transition: all 0.25s ease;
+            box-shadow: 0 0 12px rgba(0, 243, 255, 0.15);
+            clip-path: polygon(6% 0, 100% 0, 100% 55%, 94% 100%, 0 100%, 0 45%);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .cyber-btn.back-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: #666;
+            margin-top: 5px;
+            padding: 8px 24px;
+        }
+        
+        .cyber-btn.back-btn .cn-text {
+            color: #ccc;
+            font-size: 1.05rem;
+        }
+
+        .cyber-btn::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: 4px;
+            background-color: var(--primary-cyan);
+            transition: width 0.3s ease;
+        }
+
+        .cyber-btn.back-btn::before {
+            background-color: #666;
+        }
+
+        .cyber-btn:hover {
+            background: rgba(0, 243, 255, 0.18);
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.4);
+            transform: translateX(-2px);
+        }
+
+        .cyber-btn.back-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            box-shadow: 0 0 12px rgba(255, 255, 255, 0.2);
+        }
+        
+        .cyber-btn:hover::before {
+            width: 100%;
+            opacity: 0.1;
+        }
+
+        .cyber-btn .en-text {
+            font-size: 0.72rem;
+            color: var(--primary-cyan);
+            margin-bottom: 3px;
+            z-index: 2;
+            letter-spacing: 1px;
+        }
+
+        .cyber-btn.back-btn .en-text {
+            color: #888;
+        }
+
+        .cyber-btn .cn-text {
+            font-size: 1.15rem;
+            font-weight: 600;
+            z-index: 2;
+            text-shadow: 0 0 5px rgba(255,255,255,0.4);
+        }
+        
+        /* Business Row Styles */
+        .business-row {
+            display: flex;
+            gap: 10px;
+            width: 100%;
+        }
+        .business-row .cyber-btn {
+            margin-bottom: 0;
+            flex-grow: 1;
+        }
+        .cyber-stop-btn {
+            width: 48px;
+            flex-shrink: 0;
+            background: rgba(255, 51, 102, 0.08);
+            border: 1px solid #ff3366;
+            color: #ff3366;
+            font-size: 1.15rem;
+            cursor: pointer;
+            transition: all 0.25s;
+            clip-path: polygon(25% 0, 100% 0, 100% 75%, 75% 100%, 0 100%, 0 25%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .cyber-stop-btn:hover {
+            background: rgba(255, 51, 102, 0.85);
+            color: #fff;
+            box-shadow: 0 0 15px rgba(255, 51, 102, 0.6);
+        }
+
+        /* Calibration Steps Styles */
+        .calib-step {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+            color: #778899;
+            transition: all 0.3s ease;
+            width: 100%;
+            justify-content: space-between;
+            background: rgba(0, 30, 60, 0.4);
+            padding: 8px 12px;
+            border-radius: 6px;
+            box-sizing: border-box;
+            border: 1px solid rgba(0, 243, 255, 0.1);
+        }
+
+        .calib-step.active {
+            color: var(--primary-cyan);
+            border-color: var(--primary-cyan);
+            background: rgba(0, 243, 255, 0.08);
+        }
+
+        .calib-step.done {
+            color: #fff;
+            border-color: var(--primary-green);
+        }
+
+        .step-icon {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: 2px solid #666;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 11px;
+            flex-shrink: 0;
+        }
+
+        .calib-step.active .step-icon {
+            border-color: var(--primary-cyan);
+            box-shadow: 0 0 8px var(--primary-cyan);
+            background: rgba(0, 243, 255, 0.25);
+        }
+
+        .calib-step.done .step-icon {
+            border-color: var(--primary-green);
+            background: var(--primary-green);
+            color: #000;
+            font-weight: bold;
+        }
+
+        .step-text {
+            flex-grow: 1;
+            font-size: 0.88rem;
+            text-align: left;
+        }
+
+        /* Hardware Monitor Panel Styles */
+        .hardware-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            max-height: 48vh;
+            overflow-y: auto;
+            width: 100%;
+            padding-right: 5px;
+        }
+
+        .hardware-grid::-webkit-scrollbar {
+            width: 5px;
+        }
+        .hardware-grid::-webkit-scrollbar-thumb {
+            background: var(--primary-cyan);
+            border-radius: 5px;
+        }
+
+        .joint-card {
+            background: rgba(0, 243, 255, 0.05);
+            border: 1px solid rgba(0, 243, 255, 0.2);
+            padding: 8px;
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .joint-card.left-hand {
+            border-color: rgba(255, 153, 0, 0.4);
+            background: rgba(255, 153, 0, 0.05);
+        }
+
+        .joint-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .joint-name {
+            font-size: 0.82rem;
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .joint-channel {
+            font-size: 0.68rem;
+            color: var(--primary-cyan);
+            background: rgba(0, 243, 255, 0.12);
+            padding: 2px 5px;
+            border-radius: 4px;
+        }
+
+        .joint-bar-container {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .joint-bar {
+            height: 100%;
+            width: 50%;
+            background: var(--primary-cyan);
+            box-shadow: 0 0 8px var(--primary-cyan);
+            transition: width 0.2s ease;
+        }
+
+        .joint-card.left-hand .joint-bar {
+            background: var(--primary-orange);
+            box-shadow: 0 0 8px var(--primary-orange);
+        }
+
+        /* Checkbox & radio styles */
+        .cyber-check-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            font-size: 0.88rem;
+            color: #c0d8ef;
+            margin: 5px 0;
+            user-select: none;
+        }
+        .cyber-check-label input {
+            cursor: pointer;
+            accent-color: var(--primary-cyan);
+        }
+
+        /* Toast Notification */
+        #toast {
+            visibility: hidden;
+            min-width: 260px;
+            background-color: rgba(0, 243, 255, 0.92);
+            color: #000;
+            text-align: center;
+            border-radius: 6px;
+            padding: 14px 20px;
+            position: fixed;
+            z-index: 100;
+            left: 50%;
+            bottom: 30px;
+            font-size: 15px;
+            transform: translateX(-50%);
+            box-shadow: 0 0 25px rgba(0, 243, 255, 0.6);
+            font-weight: bold;
+        }
+
+        #toast.show {
+            visibility: visible;
+            animation: fadein 0.4s, fadeout 0.4s 2.6s;
+        }
+
+        @keyframes fadein {
+            from {bottom: 0; opacity: 0;}
+            to {bottom: 30px; opacity: 1;}
+        }
+
+        @keyframes fadeout {
+            from {bottom: 30px; opacity: 1;}
+            to {bottom: 0; opacity: 0;}
+        }
+    </style>
+</head>
+<body>
+
+    <div class="grid-bg"></div>
+
+    <div class="container">
+        <!-- System Header -->
+        <div class="header">
+            <h1>双灵巧手协同遥操与数字孪生系统</h1>
+            <p class="subtitle">Lotus Dual-Hand Heterogeneous Teleoperation & Digital Twin Platform</p>
+            <div class="badge-container">
+                <span class="badge-pill" style="border-color: var(--primary-orange); color: var(--primary-orange);">
+                    <span style="font-weight:bold;">左手:</span> Inspire Hand (RS485 直连 / 0-1000)
+                </span>
+                <span class="badge-pill" style="border-color: var(--primary-green); color: var(--primary-green);">
+                    <span style="font-weight:bold;">右手:</span> Linker Hand L6 (Modbus ROS 2 / 0-255)
+                </span>
+                <span class="badge-pill" style="border-color: var(--primary-cyan); color: var(--primary-cyan);">
+                    <span style="font-weight:bold;">遥控链路:</span> UDP 8080 / UART 串口
+                </span>
+            </div>
+        </div>
+
+        <!-- Main Workspace Content -->
+        <div class="main-content">
+            <!-- Center Visualizer: Dual Hands Wireframe or MuJoCo MJPEG stream -->
+            <div class="center-model">
+                <!-- Dual Hands Display View (Default & Idle) -->
+                <div class="dual-hands-wrapper" id="dual-hands-wrapper">
+                    <!-- Left Hand Card (Inspire) -->
+                    <div class="hand-visual-card left-card" id="card-left-hand">
+                        <div class="hand-card-header">
+                            <span class="hand-tag tag-inspire">👈 左手: Inspire Hand</span>
+                            <span class="hand-dof-badge">6 DOF 直驱</span>
+                        </div>
+                        <div class="hand-img-inner">
+                            <img id="left-hand-image" src="/media/open_hand_left.jpg" alt="Inspire Left Hand" onerror="this.src='/static/left_hand.jpg';">
+                        </div>
+                        <div class="hand-card-footer">
+                            <span class="hand-status-text" id="left-hand-status-tag">● 待机就绪 (RS485)</span>
+                        </div>
+                    </div>
+
+                    <!-- Right Hand Card (Linker) -->
+                    <div class="hand-visual-card right-card" id="card-right-hand">
+                        <div class="hand-card-header">
+                            <span class="hand-tag tag-linker">👉 右手: Linker Hand L6</span>
+                            <span class="hand-dof-badge">6 DOF 腱绳</span>
+                        </div>
+                        <div class="hand-img-inner">
+                            <img id="right-hand-image" src="/media/open_hand_1789632050087.jpg" alt="Linker Right Hand" onerror="this.src='/static/right_hand.jpg';">
+                        </div>
+                        <div class="hand-card-footer">
+                            <span class="hand-status-text" id="right-hand-status-tag">● 待机就绪 (Modbus)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MuJoCo Digital Twin Live Stream View (Active on Simulation) -->
+                <div class="sim-stream-wrapper" id="sim-stream-wrapper" style="display:none;">
+                    <img id="main-hand-image" src="" alt="3D Hand Teleop" onerror="this.src='/static/dual_hands.jpg';" style="touch-action: none; cursor: grab;">
+                    <div class="sim-interactive-hint">🎮 MuJoCo 虚实同步流 (鼠标拖拽旋转视角 / 滚轮缩放)</div>
+                </div>
+                
+                <!-- Teleop System HUD Status Card -->
+                <div class="teleop-hud">
+                    <div class="hud-item">
+                        <span class="hud-dot" id="hud-left-dot"></span>
+                        <span id="hud-left-text">左手 Inspire: 就绪</span>
+                    </div>
+                    <div class="hud-item">
+                        <span class="hud-dot" id="hud-right-dot"></span>
+                        <span id="hud-right-text">右手 Linker: 就绪</span>
+                    </div>
+                    <div class="hud-item">
+                        <span class="hud-dot online"></span>
+                        <span id="hud-glove-text">遥控手套: UDP 8080 监听</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dynamic Action Panels Wrapper -->
+            <div class="action-panel-wrapper">
+                
+                <!-- ================= 1. MAIN MENU ================= -->
+                <div id="panel-main" class="action-panel active">
+                    
+                    <div class="business-row">
+                        <button class="cyber-btn" onclick="prepareSdk()">
+                            <span class="en-text">Step 1: Launch Physical Hands</span>
+                            <span class="cn-text">1. 启动物理真机引擎</span>
+                        </button>
+                        <button class="cyber-stop-btn" onclick="stopService('sdk')" title="停止真机驱动">🛑</button>
+                    </div>
+
+                    <div class="business-row">
+                        <button class="cyber-btn" onclick="executeSim()">
+                            <span class="en-text">Step 2: Launch Digital Twin</span>
+                            <span class="cn-text">2. 启动数字孪生引擎</span>
+                        </button>
+                        <button class="cyber-stop-btn" onclick="stopService('sim')" title="停止仿真引擎">🛑</button>
+                    </div>
+
+                    <div class="business-row">
+                        <button class="cyber-btn" onclick="prepareTeleopRecord()">
+                            <span class="en-text">Step 3: Dual Teleop & Record</span>
+                            <span class="cn-text">3. 双手协同遥操与录制</span>
+                        </button>
+                        <button class="cyber-stop-btn" onclick="stopService('teleop')" title="停止双手遥操">🛑</button>
+                    </div>
+
+                    <div class="business-row">
+                        <button class="cyber-btn" onclick="showPanel('panel-hardware')" style="border-color: #ffd700;">
+                            <span class="en-text" style="color: #ffd700;">Hardware DOF Monitor</span>
+                            <span class="cn-text" style="color: #ffd700; text-shadow: 0 0 5px rgba(255,215,0,0.5);">查看双手 DOF 与遥测配置</span>
+                        </button>
+                    </div>
+
+                    <div class="business-row">
+                        <button class="cyber-btn" onclick="prepareReplay()">
+                            <span class="en-text">Step 4: History Bag Replay</span>
+                            <span class="cn-text">4. 历史动作数据回放</span>
+                        </button>
+                        <button class="cyber-stop-btn" onclick="stopService('replay')" title="停止回放">🛑</button>
+                    </div>
+
+                    <button class="cyber-btn" style="border-color: #ff3366; margin-top: 8px;" onclick="stopAll()">
+                        <span class="en-text" style="color: #ff3366;">Software System Reset</span>
+                        <span class="cn-text" style="color: #ff3366; text-shadow: 0 0 5px rgba(255,51,102,0.8);">软件系统复位</span>
+                    </button>
+                </div>
+
+                <!-- ================= 2. PORT & DRIVER SELECTION ================= -->
+                <div id="panel-port" class="action-panel">
+                    <div style="font-size:1.1rem; font-weight:bold; color:var(--primary-cyan); margin-bottom:5px; text-align:left; width:100%;">
+                        🦾 物理机械手驱动与端口配置
+                    </div>
+
+                    <!-- Right Hand Config -->
+                    <div class="cyber-group">
+                        <div class="cyber-label">
+                            <span>👉 右手 Linker Hand (Modbus RTU):</span>
+                            <span style="color:var(--primary-green);">ROS 2 节点驱动</span>
+                        </div>
+                        <select id="port-select-right" class="cyber-select">
+                            <option>扫描端口中...</option>
+                        </select>
+                        <button class="cyber-btn" style="margin-top:8px; padding:6px 15px;" onclick="submitSdk('right')">
+                            <span class="en-text">Launch Right Driver</span>
+                            <span class="cn-text" style="font-size:0.95rem;">启动右手 Linker 驱动</span>
+                        </button>
+                    </div>
+
+                    <!-- Left Hand Config -->
+                    <div class="cyber-group">
+                        <div class="cyber-label">
+                            <span>👈 左手 Inspire Hand (RS485 直驱):</span>
+                            <span style="color:var(--primary-orange);">串口协议直连</span>
+                        </div>
+                        <select id="port-select-left" class="cyber-select">
+                            <option>扫描端口中...</option>
+                        </select>
+                        <button class="cyber-btn" style="margin-top:8px; padding:6px 15px; border-color:var(--primary-orange);" onclick="testPort('left')">
+                            <span class="en-text" style="color:var(--primary-orange);">Test Port</span>
+                            <span class="cn-text" style="font-size:0.95rem; color:var(--primary-orange);">测试左手 Inspire 串口连通</span>
+                        </button>
+                    </div>
+
+                    <button class="cyber-btn" style="border-color:var(--primary-green); margin-top:5px;" onclick="submitSdk('both')">
+                        <span class="en-text" style="color:var(--primary-green);">Confirm Dual Launch</span>
+                        <span class="cn-text" style="color:var(--primary-green);">一键确认并启动双手真机</span>
+                    </button>
+
+                    <button class="cyber-btn back-btn" onclick="showPanel('panel-main')">
+                        <span class="en-text">Return</span>
+                        <span class="cn-text">返回主菜单</span>
+                    </button>
+                </div>
+
+                <!-- ================= 3. TELEOP & CALIBRATION SELECTION ================= -->
+                <div id="panel-teleop-config" class="action-panel">
+                    <div style="font-size:1.1rem; font-weight:bold; color:var(--primary-cyan); text-align:left; width:100%;">
+                        📡 双手协同遥操作参数配置
+                    </div>
+
+                    <!-- Calibration Readiness State -->
+                    <div class="cyber-group" id="calib-status-box" style="font-size:0.85rem; line-height:1.6;">
+                        <div>左手 Inspire 标定: <span id="calib-left-status">检测中...</span></div>
+                        <div>右手 Linker 标定: <span id="calib-right-status">检测中...</span></div>
+                    </div>
+
+                    <!-- Teleop Mode Options -->
+                    <div class="cyber-group">
+                        <div class="cyber-label">遥控协同模式：</div>
+                        <select id="teleop-mode-select" class="cyber-select">
+                            <option value="dual">双手协同遥控 (左手 Inspire + 右手 Linker)</option>
+                            <option value="left">仅左手 Inspire 灵巧手 (RS485 直连)</option>
+                            <option value="right">仅右手 Linker Hand (ROS 2 话题)</option>
+                        </select>
+
+                        <div class="cyber-label" style="margin-top:8px;">手套通信链路协议：</div>
+                        <select id="teleop-proto-select" class="cyber-select">
+                            <option value="udp">UDP 无线网络直连 (8080端口 / 依据手套ID自动识别)</option>
+                            <option value="uart">UART 串口直连模式 (双独立串口 /dev/ttyUSB*)</option>
+                        </select>
+
+                        <label class="cyber-check-label" style="margin-top:8px;">
+                            <input type="checkbox" id="single-glove-check">
+                            <span>单手套镜像模式 (Single Glove - 1只手套同时驱动双手)</span>
+                        </label>
+
+                        <label class="cyber-check-label">
+                            <input type="checkbox" id="enable-record-check" checked>
+                            <span>同步录制动作 ROS 2 Bag (保存为 lotus_bag_*)</span>
+                        </label>
+                    </div>
+
+                    <!-- Action Launch Buttons -->
+                    <button class="cyber-btn" onclick="launchTeleop()">
+                        <span class="en-text">Start Teleop</span>
+                        <span class="cn-text">🚀 启动双手遥操作</span>
+                    </button>
+
+                    <!-- Full Palm Calibration Buttons -->
+                    <div style="font-size:0.75rem; color:#8899aa; margin: 8px 0 2px 0; text-align:left; width:100%;">
+                        🖐️ 全手掌综合标定 (重新标定全部20路传感器通道)：
+                    </div>
+                    <div style="display:flex; gap:10px; width:100%;">
+                        <button class="cyber-btn" style="flex:1; border-color:#ffd700;" onclick="startCalibrationUI('both', 'full')">
+                            <span class="en-text" style="color:#ffd700;">Dual Calibrate</span>
+                            <span class="cn-text" style="font-size:0.92rem; color:#ffd700;">双手全掌标定</span>
+                        </button>
+                        <button class="cyber-btn" style="flex:1; border-color:var(--primary-cyan);" onclick="startCalibrationUI('left', 'full')">
+                            <span class="en-text">Left Only</span>
+                            <span class="cn-text" style="font-size:0.92rem;">单标左手全掌</span>
+                        </button>
+                        <button class="cyber-btn" style="flex:1; border-color:var(--primary-cyan);" onclick="startCalibrationUI('right', 'full')">
+                            <span class="en-text">Right Only</span>
+                            <span class="cn-text" style="font-size:0.92rem;">单标右手全掌</span>
+                        </button>
+                    </div>
+
+                    <!-- Thumb Specific Calibration Buttons -->
+                    <div style="font-size:0.75rem; color:#ffaa33; margin: 8px 0 2px 0; text-align:left; width:100%;">
+                        👍 大拇指专属精细标定 (单独微调拇指，严格保留其余4指参数)：
+                    </div>
+                    <div style="display:flex; gap:10px; width:100%;">
+                        <button class="cyber-btn" style="flex:1; border-color:#ff9900; background:rgba(255,153,0,0.12);" onclick="startCalibrationUI('both', 'thumb')">
+                            <span class="en-text" style="color:#ffaa33;">Dual Thumb</span>
+                            <span class="cn-text" style="font-size:0.92rem; color:#ffaa33;">👍 双手拇指标定</span>
+                        </button>
+                        <button class="cyber-btn" style="flex:1; border-color:#ff9900; background:rgba(255,153,0,0.08);" onclick="startCalibrationUI('left', 'thumb')">
+                            <span class="en-text" style="color:#ffbb55;">Left Thumb</span>
+                            <span class="cn-text" style="font-size:0.92rem; color:#ffbb55;">👈 单标左手拇指</span>
+                        </button>
+                        <button class="cyber-btn" style="flex:1; border-color:#ff9900; background:rgba(255,153,0,0.08);" onclick="startCalibrationUI('right', 'thumb')">
+                            <span class="en-text" style="color:#ffbb55;">Right Thumb</span>
+                            <span class="cn-text" style="font-size:0.92rem; color:#ffbb55;">👉 单标右手拇指</span>
+                        </button>
+                    </div>
+
+                    <button class="cyber-btn back-btn" onclick="showPanel('panel-main')">
+                        <span class="en-text">Return</span>
+                        <span class="cn-text">返回主菜单</span>
+                    </button>
+                </div>
+
+                <!-- ================= 4. CALIBRATION STEPS UI ================= -->
+                <div id="panel-calibration" class="action-panel">
+                    <div style="display:flex; justify-content:space-between; width:100%; align-items:center;">
+                        <span style="font-size:1.05rem; font-weight:bold; color:var(--primary-cyan);" id="calib-panel-title">
+                            🎯 手势标定采集引导
+                        </span>
+                        <span id="calib-target-badge" style="font-size:0.75rem; background:rgba(0,243,255,0.2); padding:2px 8px; border-radius:10px; border:1px solid var(--primary-cyan);">
+                            双手标定
+                        </span>
+                    </div>
+
+                    <!-- 模式切换栏 (全掌标定 vs 大拇指精细标定) -->
+                    <div style="display:flex; gap:8px; width:100%; margin:8px 0;">
+                        <button class="cyber-btn" id="btn-mode-full" style="flex:1; padding:6px 10px; font-size:0.82rem; min-height:unset; clip-path:none; border-radius:4px; text-align:center; align-items:center;" onclick="switchCalibMode('full')">
+                            🖐️ 全手掌综合标定 (全20通道)
+                        </button>
+                        <button class="cyber-btn" id="btn-mode-thumb" style="flex:1; padding:6px 10px; font-size:0.82rem; min-height:unset; clip-path:none; border-radius:4px; text-align:center; align-items:center; border-color:#ff9900;" onclick="switchCalibMode('thumb')">
+                            👍 大拇指专属标定 (仅ADC 0~3)
+                        </button>
+                    </div>
+
+                    <!-- 模式说明提示 -->
+                    <div id="calib-mode-hint" style="font-size:0.75rem; color:#00f3ff; background:rgba(0,243,255,0.06); border:1px solid rgba(0,243,255,0.2); padding:6px 10px; border-radius:4px; width:100%; box-sizing:border-box; margin-bottom:5px; text-align:left;">
+                        💡 全掌综合标定模式：将采集 20 路通道完整极值，适用于手套初次标定或重新佩戴。
+                    </div>
+
+                    <div id="dynamic-calib-steps" style="width:100%; margin-top:5px;">
+                        <!-- JS dynamically injects calibration step rows -->
+                    </div>
+
+                    <button class="cyber-btn" id="finish-calib-btn" style="display:none; margin-top:10px; border-color:var(--primary-green);" onclick="finishCalibration()">
+                        <span class="en-text" style="color:var(--primary-green);">Save & Launch Teleop</span>
+                        <span class="cn-text" id="finish-calib-text" style="color:var(--primary-green);">标定完成并保存，立即进入遥操！</span>
+                    </button>
+
+                    <button class="cyber-btn back-btn" onclick="showPanel('panel-teleop-config')">
+                        <span class="en-text">Cancel</span>
+                        <span class="cn-text">取消并返回</span>
+                    </button>
+                </div>
+
+                <!-- ================= 5. REPLAY SELECTION ================= -->
+                <div id="panel-replay" class="action-panel">
+                    <div class="cyber-label">请选择回放目标 (进程隔离)：</div>
+                    <select id="replay-target" class="cyber-select">
+                        <option value="both">虚实同步 (真机与仿真同时运动)</option>
+                        <option value="real">仅物理真机 (隔离仿真)</option>
+                        <option value="sim">仅数字孪生 (隔离真机)</option>
+                    </select>
+
+                    <div class="cyber-label" style="margin-top:10px;">请选择历史动作录制数据包 (Bag)：</div>
+                    <select id="replay-bag" class="cyber-select">
+                        <option>加载历史数据包...</option>
+                    </select>
+                    
+                    <button class="cyber-btn" style="margin-top:10px;" onclick="submitReplay()">
+                        <span class="en-text">Start Bag Replay</span>
+                        <span class="cn-text">开始播放动作</span>
+                    </button>
+                    <button class="cyber-btn back-btn" onclick="showPanel('panel-main')">
+                        <span class="en-text">Return</span>
+                        <span class="cn-text">返回主菜单</span>
+                    </button>
+                </div>
+
+                <!-- ================= 6. HARDWARE DOF MONITOR ================= -->
+                <div id="panel-hardware" class="action-panel">
+                    <div class="cyber-label" style="display:flex; justify-content:space-between; align-items:center; width:100%;">
+                        <span style="font-weight:bold; color:#fff;">系统硬件与自由度配置</span>
+                        <select id="profile-select" class="cyber-select" style="width: 220px; margin: 0; font-size: 0.8rem; padding: 4px;" onchange="loadHandConfig(this.value)">
+                            <option>加载中...</option>
+                        </select>
+                    </div>
+                    
+                    <div id="hw-dof-badge" style="font-size:0.75rem; color:var(--primary-cyan); background:rgba(0,243,255,0.1); padding:4px 8px; border-radius:4px; border:1px solid rgba(0,243,255,0.3); width:100%; box-sizing:border-box; text-align:left;">
+                        双手协同 12 DOF
+                    </div>
+
+                    <!-- Dynamic joint cards list -->
+                    <div class="hardware-grid" id="hw-joint-grid">
+                        <!-- JS dynamically injected -->
+                    </div>
+
+                    <button class="cyber-btn back-btn" style="margin-top:10px;" onclick="showPanel('panel-main')">
+                        <span class="en-text">Return</span>
+                        <span class="cn-text">返回主菜单</span>
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+    
+    <!-- Interactive Toast -->
+    <div id="toast">系统指令已成功执行</div>
+
+    <script>
+        // Global States
+        let currentCalibTarget = 'both'; // 'both', 'left', 'right'
+        let currentCalibMode = 'full';   // 'full' (全掌20通道), 'thumb' (仅大拇指ADC 0~3)
+        let calibDataCollector = {};
+        let handConfig = null;
+        let simStreamRetries = 0;
+        let availablePorts = [];
+
+        // 左右手专属多姿态手势资源映射
+        const calibImagesRight = {
+            'default': '/media/open_hand_1789632050087.jpg',
+            1: '/media/open_hand_1789632050087.jpg',
+            2: '/media/fist_hand_1789632082874.jpg',
+            3: '/media/yaw_left_hand_1789632101813.jpg',
+            4: '/media/yaw_right_hand_1789632125757.jpg'
+        };
+
+        const calibImagesLeft = {
+            'default': '/media/open_hand_left.jpg',
+            1: '/media/open_hand_left.jpg',
+            2: '/media/fist_hand_left.jpg',
+            3: '/media/yaw_left_hand_left.jpg',
+            4: '/media/yaw_right_hand_left.jpg'
+        };
+
+        // 全掌与大拇指四步标定动作引导模板
+        const standardCalibSteps = [
+            { id: "straight", name: "全掌完全摊平伸直", desc: "全掌摊平向前自然伸直保持稳定", img: "/media/open_hand_1789632050087.jpg" },
+            { id: "fist", name: "全掌全力用力握拳", desc: "所有手指全力紧握成拳到极限", img: "/media/fist_hand_1789632082874.jpg" },
+            { id: "yaw_left", name: "手指极力内收拢/并拢 (侧摆内收)", desc: "所有手指极力向内收拢并紧", img: "/media/yaw_left_hand_1789632101813.jpg" },
+            { id: "yaw_right", name: "手指极力外张开展 (侧摆外展)", desc: "所有手指极力向外张开到最大", img: "/media/yaw_right_hand_1789632125757.jpg" }
+        ];
+
+        const thumbCalibSteps = [
+            { id: "straight", name: "大拇指完全摊平向前自然伸直 (基准伸直)", desc: "大拇指自然平伸，作为屈伸零点基准", img: "/media/open_hand_1789632050087.jpg" },
+            { id: "fist", name: "大拇指极力往下弯曲 (屈伸极限)", desc: "仅大拇指用力向下弯曲抓握到底", img: "/media/fist_hand_1789632082874.jpg" },
+            { id: "yaw_left", name: "大拇指极力向掌心内收 (侧摆极值1)", desc: "大拇指极力向手心内侧贴紧贴牢", img: "/media/yaw_left_hand_1789632101813.jpg" },
+            { id: "yaw_right", name: "大拇指极力向外张开/外展 (侧摆极值2)", desc: "大拇指极力向外侧完全张开到最大角度", img: "/media/yaw_right_hand_1789632125757.jpg" }
+        ];
+
+        // Toast
+        function showToast(msg) {
+            const toast = document.getElementById("toast");
+            toast.innerText = msg;
+            toast.className = "show";
+            setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 3000);
+        }
+
+        // Panel Switching
+        function showPanel(panelId) {
+            document.querySelectorAll('.action-panel').forEach(el => el.classList.remove('active'));
+            const targetPanel = document.getElementById(panelId);
+            if (targetPanel) targetPanel.classList.add('active');
+            updateCalibImage('default');
+        }
+
+        // Window Init
+        window.onload = function() {
+            // Load Profiles
+            fetch('/api/get_profiles')
+            .then(r => r.json())
+            .then(d => {
+                const select = document.getElementById('profile-select');
+                select.innerHTML = '';
+                d.profiles.forEach(p => {
+                    let opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.innerHTML = p.name;
+                    select.appendChild(opt);
+                });
+                if (d.profiles.length > 0) {
+                    loadHandConfig(d.profiles[0].id);
+                }
+            })
+            .catch(e => console.error("Profiles load failed:", e));
+
+            // Load Ports once
+            refreshPorts();
+        };
+
+        function refreshPorts() {
+            fetch('/api/get_ports')
+            .then(r => r.json())
+            .then(d => {
+                availablePorts = d.ports || [];
+                const rightSelect = document.getElementById('port-select-right');
+                const leftSelect = document.getElementById('port-select-left');
+                if (!rightSelect || !leftSelect) return;
+
+                rightSelect.innerHTML = '';
+                leftSelect.innerHTML = '';
+
+                availablePorts.forEach(port => {
+                    const cleanPort = port.split(' ')[0];
+                    let opt1 = document.createElement('option');
+                    opt1.value = cleanPort;
+                    opt1.innerText = port;
+                    if (port.includes("USB0") || cleanPort === d.current_ports?.right_hand) opt1.selected = true;
+                    rightSelect.appendChild(opt1);
+
+                    let opt2 = document.createElement('option');
+                    opt2.value = cleanPort;
+                    opt2.innerText = port;
+                    if (port.includes("USB1") || cleanPort === d.current_ports?.left_hand) opt2.selected = true;
+                    leftSelect.appendChild(opt2);
+                });
+            })
+            .catch(e => console.error("Failed to load ports:", e));
+        }
+
+        /* ================= 1. Step 1: SDK & Physical Hands ================= */
+        function prepareSdk() {
+            showPanel('panel-port');
+            refreshPorts();
+        }
+
+        function submitSdk(target) {
+            const rightPort = document.getElementById('port-select-right').value;
+            const leftPort = document.getElementById('port-select-left').value;
+
+            fetch('/api/start_sdk', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    target: target,
+                    right_port: rightPort,
+                    left_port: leftPort,
+                    profile: handConfig ? handConfig.brand : 'dual_hand_12dof'
+                })
+            })
+            .then(r => r.json())
+            .then(d => {
+                showToast("✅ " + d.message);
+                document.getElementById('hud-right-dot').className = 'hud-dot online';
+                document.getElementById('hud-right-text').innerText = '右手 Linker: 运行中';
+                const rTag = document.getElementById('right-hand-status-tag');
+                if (rTag) rTag.innerText = '● 运行中 (Modbus)';
+
+                if (target === 'both') {
+                    document.getElementById('hud-left-dot').className = 'hud-dot online';
+                    document.getElementById('hud-left-text').innerText = '左手 Inspire: 已就绪';
+                    const lTag = document.getElementById('left-hand-status-tag');
+                    if (lTag) lTag.innerText = '● 已就绪 (RS485)';
+                    showPanel('panel-main');
+                }
+            })
+            .catch(e => showToast("❌ 接口请求失败"));
+        }
+
+        function testPort(side) {
+            const port = (side === 'left') ? document.getElementById('port-select-left').value : document.getElementById('port-select-right').value;
+            fetch('/api/test_port', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ port: port, baud: 115200 })
+            })
+            .then(r => r.json())
+            .then(d => {
+                if (d.status === 'success') {
+                    showToast("✅ " + d.message);
+                    if (side === 'left') {
+                        document.getElementById('hud-left-dot').className = 'hud-dot online';
+                        document.getElementById('hud-left-text').innerText = `左手 Inspire: 已连接 (${port})`;
+                        const lTag = document.getElementById('left-hand-status-tag');
+                        if (lTag) lTag.innerText = `● 已连接 (${port})`;
+                    }
+                } else {
+                    showToast("❌ " + d.message);
+                }
+            })
+            .catch(e => showToast("❌ 端口测试失败"));
+        }
+
+        /* ================= 2. Step 2: MuJoCo Simulation ================= */
+        function executeSim() {
+            fetch('/api/start_sim', { method: 'POST' })
+            .then(r => r.json())
+            .then(d => {
+                showToast("✅ " + d.message);
+                simStreamRetries = 0;
+                setTimeout(showSimStream, 1500);
+            })
+            .catch(e => showToast("❌ 接口请求失败"));
+        }
+
+        function resetVisualizerView() {
+            const dualView = document.getElementById('dual-hands-wrapper');
+            const simView = document.getElementById('sim-stream-wrapper');
+            const img = document.getElementById('main-hand-image');
+            if (dualView && simView) {
+                dualView.style.display = 'flex';
+                simView.style.display = 'none';
+            }
+            if (img) {
+                img.src = '';
+                img.onerror = null;
+                img.style.animation = 'float 4s ease-in-out infinite';
+            }
+            updateCalibImage('default');
+        }
+
+        function showSimStream() {
+            const dualView = document.getElementById('dual-hands-wrapper');
+            const simView = document.getElementById('sim-stream-wrapper');
+            const img = document.getElementById('main-hand-image');
+            if (dualView && simView) {
+                dualView.style.display = 'none';
+                simView.style.display = 'flex';
+            }
+            if (img) {
+                img.onload = () => { simStreamRetries = 0; img.onload = null; img.onerror = null; };
+                img.onerror = () => {
+                    if (simStreamRetries < 25) {
+                        simStreamRetries++;
+                        setTimeout(showSimStream, 500);
+                    } else {
+                        showToast("❌ 仿真流式传输超时 (8081)");
+                        resetVisualizerView();
+                    }
+                };
+                let host = window.location.hostname || 'localhost';
+                img.src = `http://${host}:8081/video_feed?t=` + new Date().getTime();
+                img.style.animation = 'none';
+            }
+        }
+
+        /* ================= 3. Step 3: Dual Teleop & Calibration ================= */
+        function prepareTeleopRecord() {
+            showPanel('panel-teleop-config');
+            // Check existing calibrations
+            fetch('/api/check_calibration')
+            .then(r => r.json())
+            .then(d => {
+                const lStatus = document.getElementById('calib-left-status');
+                const rStatus = document.getElementById('calib-right-status');
+                lStatus.innerHTML = d.left_exists ? "<span style='color:var(--primary-green)'>🟢 历史标定已就绪</span>" : "<span style='color:#ffaa00'>⚠️ 建议重新标定</span>";
+                rStatus.innerHTML = d.right_exists ? "<span style='color:var(--primary-green)'>🟢 历史标定已就绪</span>" : "<span style='color:#ffaa00'>⚠️ 建议重新标定</span>";
+            })
+            .catch(e => console.error("Calib check failed:", e));
+        }
+
+        function launchTeleop() {
+            const mode = document.getElementById('teleop-mode-select').value;
+            const proto = document.getElementById('teleop-proto-select').value;
+            const singleGlove = document.getElementById('single-glove-check').checked;
+            const enableRecord = document.getElementById('enable-record-check').checked;
+            const leftHandPort = document.getElementById('port-select-left')?.value || "/dev/ttyUSB1";
+            const rightPort = document.getElementById('port-select-right')?.value || "/dev/ttyUSB0";
+
+            fetch('/api/record', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    mode: mode,
+                    proto: proto,
+                    single_glove: singleGlove,
+                    enable_record: enableRecord,
+                    left_hand_port: leftHandPort,
+                    right_port: rightPort
+                })
+            })
+            .then(r => r.json())
+            .then(d => {
+                showToast(d.message);
+                showPanel('panel-main');
+            })
+            .catch(e => showToast("❌ 启动遥操作失败"));
+        }
+
+        function startCalibrationUI(target, mode = 'full') {
+            currentCalibTarget = target;
+            currentCalibMode = mode;
+            showPanel('panel-calibration');
+            updateCalibPanelDisplay();
+        }
+
+        function switchCalibMode(mode) {
+            currentCalibMode = mode;
+            updateCalibPanelDisplay();
+        }
+
+        function updateCalibPanelDisplay() {
+            const badge = document.getElementById('calib-target-badge');
+            const targetName = (currentCalibTarget === 'both') ? "双手" : (currentCalibTarget === 'left' ? "左手" : "右手");
+            const btnFull = document.getElementById('btn-mode-full');
+            const btnThumb = document.getElementById('btn-mode-thumb');
+            const hint = document.getElementById('calib-mode-hint');
+            const finishText = document.getElementById('finish-calib-text');
+
+            if (currentCalibMode === 'thumb') {
+                if (badge) {
+                    badge.innerText = `👍 ${targetName}拇指标定 (保留其余4指)`;
+                    badge.style.borderColor = "#ff9900";
+                    badge.style.color = "#ffaa33";
+                    badge.style.background = "rgba(255,153,0,0.18)";
+                }
+                if (btnThumb) {
+                    btnThumb.style.background = "rgba(255,153,0,0.25)";
+                    btnThumb.style.borderColor = "#ff9900";
+                    btnThumb.style.color = "#ffaa33";
+                }
+                if (btnFull) {
+                    btnFull.style.background = "rgba(0,102,255,0.08)";
+                    btnFull.style.borderColor = "rgba(0,243,255,0.2)";
+                    btnFull.style.color = "#8899aa";
+                }
+                if (hint) {
+                    hint.style.color = "#ffaa33";
+                    hint.style.borderColor = "rgba(255,153,0,0.3)";
+                    hint.style.background = "rgba(255,153,0,0.06)";
+                    hint.innerHTML = `💡 <b>大拇指专属精细标定模式</b>：将通过 4 步精细动作更新【${targetName}】大拇指侧摆与屈伸通道 (ADC 0~3)，<b>严格保留其余 4 指原有的标定参数</b>！`;
+                }
+                if (finishText) finishText.innerText = `完成${targetName}大拇指标定并保存，立即进入遥操！`;
+            } else {
+                if (badge) {
+                    badge.innerText = `🖐️ ${targetName}全掌标定 (全20通道)`;
+                    badge.style.borderColor = "var(--primary-cyan)";
+                    badge.style.color = "var(--primary-cyan)";
+                    badge.style.background = "rgba(0,243,255,0.18)";
+                }
+                if (btnFull) {
+                    btnFull.style.background = "rgba(0,243,255,0.25)";
+                    btnFull.style.borderColor = "var(--primary-cyan)";
+                    btnFull.style.color = "#00f3ff";
+                }
+                if (btnThumb) {
+                    btnThumb.style.background = "rgba(0,102,255,0.08)";
+                    btnThumb.style.borderColor = "rgba(255,153,0,0.2)";
+                    btnThumb.style.color = "#8899aa";
+                }
+                if (hint) {
+                    hint.style.color = "#00f3ff";
+                    hint.style.borderColor = "rgba(0,243,255,0.2)";
+                    hint.style.background = "rgba(0,243,255,0.06)";
+                    hint.innerHTML = `💡 <b>全手掌综合标定模式</b>：将重新标定【${targetName}】全部 20 通道极值，适用于手套初次标定或重新佩戴。`;
+                }
+                if (finishText) finishText.innerText = `完成${targetName}全掌标定并保存，立即进入遥操！`;
+            }
+
+            const steps = (currentCalibMode === 'thumb') ? thumbCalibSteps : (handConfig?.calibration_steps || standardCalibSteps);
+            generateCalibrationUI(steps);
+
+            calibDataCollector = { 'target': currentCalibTarget, 'mode': currentCalibMode };
+            updateCalibImage(1);
+
+            const totalSteps = steps.length;
+            for (let i = 1; i <= totalSteps; i++) {
+                const stepEl = document.getElementById('step-' + i);
+                if (stepEl) {
+                    stepEl.className = (i === 1) ? 'calib-step active' : 'calib-step';
+                    stepEl.querySelector('.step-icon').innerHTML = '';
+                    stepEl.querySelector('button').style.display = (i === 1) ? 'block' : 'none';
+                    stepEl.querySelector('button').innerHTML = '采集当前姿态';
+                    stepEl.querySelector('button').disabled = false;
+                }
+            }
+            document.getElementById('finish-calib-btn').style.display = 'none';
+        }
+
+        function doCalibrateStep(stepNum, key) {
+            const btn = document.getElementById('step-' + stepNum).querySelector('button');
+            btn.innerHTML = '采集中 (50帧)...';
+            btn.disabled = true;
+
+            fetch(`/api/calibrate_step?target=${currentCalibTarget}`)
+            .then(r => r.json())
+            .then(d => {
+                if (d.status === 'success') {
+                    calibDataCollector[key] = d.data;
+                    if (d.left_data) calibDataCollector['left_' + key] = d.left_data;
+                    if (d.right_data) calibDataCollector['right_' + key] = d.right_data;
+
+                    const stepEl = document.getElementById('step-' + stepNum);
+                    stepEl.className = 'calib-step done';
+                    stepEl.querySelector('.step-icon').innerHTML = '✓';
+                    btn.style.display = 'none';
+
+                    const steps = (currentCalibMode === 'thumb') ? thumbCalibSteps : (handConfig?.calibration_steps || standardCalibSteps);
+                    if (stepNum < steps.length) {
+                        const nextStep = stepNum + 1;
+                        const nextEl = document.getElementById('step-' + nextStep);
+                        nextEl.className = 'calib-step active';
+                        nextEl.querySelector('button').style.display = 'block';
+                        updateCalibImage(nextStep);
+                    } else {
+                        document.getElementById('finish-calib-btn').style.display = 'block';
+                    }
+                } else {
+                    showToast("❌ " + d.message);
+                    btn.innerHTML = '重试采集';
+                    btn.disabled = false;
+                }
+            })
+            .catch(e => {
+                showToast("❌ 网络采集请求异常");
+                btn.innerHTML = '重试采集';
+                btn.disabled = false;
+            });
+        }
+
+        function finishCalibration() {
+            calibDataCollector.mode = currentCalibMode;
+            fetch('/api/save_calibration', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(calibDataCollector)
+            })
+            .then(r => r.json())
+            .then(d => {
+                showToast("✅ " + d.message);
+                // 标定成功后直接引导启动遥操
+                launchTeleop();
+            })
+            .catch(e => showToast("❌ 保存标定数据失败"));
+        }
+
+        /* ================= 4. Step 4: Bag Replay ================= */
+        function prepareReplay() {
+            showPanel('panel-replay');
+            fetch('/api/get_bags')
+            .then(r => r.json())
+            .then(d => {
+                const select = document.getElementById('replay-bag');
+                select.innerHTML = '';
+                if (d.bags && d.bags.length > 0) {
+                    d.bags.forEach(bag => {
+                        let opt = document.createElement('option');
+                        opt.value = bag;
+                        opt.innerHTML = bag;
+                        select.appendChild(opt);
+                    });
+                } else {
+                    let opt = document.createElement('option');
+                    opt.innerHTML = '未找到历史录制数据包';
+                    select.appendChild(opt);
+                }
+            })
+            .catch(e => {
+                document.getElementById('replay-bag').innerHTML = '<option>数据包扫描失败</option>';
+            });
+        }
+
+        function submitReplay() {
+            const target = document.getElementById('replay-target').value;
+            const bag = document.getElementById('replay-bag').value;
+            if (!bag || bag.includes("未找到")) {
+                showToast("❌ 请先录制数据包或选择有效 Bag！");
+                return;
+            }
+
+            fetch('/api/replay', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ target: target, bag: bag })
+            })
+            .then(r => r.json())
+            .then(d => {
+                showToast("✅ " + d.message);
+                showPanel('panel-main');
+            })
+            .catch(e => showToast("❌ 回放启动失败"));
+        }
+
+        /* ================= 5. Stop Services & Emergency Stop ================= */
+        function stopService(serviceName) {
+            fetch(`/api/stop_service/${serviceName}`, { method: 'POST' })
+            .then(r => r.json())
+            .then(d => {
+                showToast("🛑 " + d.message);
+                if (serviceName === 'sim') {
+                    resetVisualizerView();
+                }
+            })
+            .catch(e => showToast("❌ 停止服务失败"));
+        }
+
+        function stopAll() {
+            fetch('/api/stop_all', { method: 'POST' })
+            .then(r => r.json())
+            .then(d => {
+                showToast("🛑 " + d.message);
+                resetVisualizerView();
+                document.getElementById('hud-left-dot').className = 'hud-dot';
+                document.getElementById('hud-left-text').innerText = '左手 Inspire: 就绪';
+                document.getElementById('hud-right-dot').className = 'hud-dot';
+                document.getElementById('hud-right-text').innerText = '右手 Linker: 就绪';
+                const lTag = document.getElementById('left-hand-status-tag');
+                if (lTag) lTag.innerText = '● 待机就绪 (RS485)';
+                const rTag = document.getElementById('right-hand-status-tag');
+                if (rTag) rTag.innerText = '● 待机就绪 (Modbus)';
+            })
+            .catch(e => showToast("❌ 一键停机失败"));
+        }
+
+        /* ================= 6. Hardware UI & Calibration Steps Gen ================= */
+        function loadHandConfig(profileId) {
+            fetch('/api/hand_config?profile=' + profileId)
+            .then(r => r.json())
+            .then(d => {
+                handConfig = d;
+                generateCalibrationUI(handConfig.calibration_steps);
+                generateHardwareUI(handConfig);
+                showToast("✅ 切换配置: " + handConfig.brand);
+            })
+            .catch(e => console.error("Hand config load failed:", e));
+        }
+
+        function generateHardwareUI(config) {
+            document.getElementById('hw-dof-badge').innerText = `${config.brand} | 共 ${config.dof} 自由度 (DOF)`;
+            const grid = document.getElementById('hw-joint-grid');
+            grid.innerHTML = '';
+
+            config.joints.forEach(j => {
+                let card = document.createElement('div');
+                card.className = 'joint-card' + (j.hand === 'left' ? ' left-hand' : '');
+                card.innerHTML = `
+                    <div class="joint-header">
+                        <span class="joint-name">${j.name}</span>
+                        <span class="joint-channel">ADC ${j.channel}</span>
+                    </div>
+                    <div style="font-size:0.65rem; color:#8899aa; display:flex; justify-content:space-between;">
+                        <span>Min: ${j.min}</span>
+                        <span>Max: ${j.max}</span>
+                    </div>
+                    <div class="joint-bar-container">
+                        <div class="joint-bar" id="bar-${j.id}" style="width: 50%;"></div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function generateCalibrationUI(steps) {
+            const container = document.getElementById('dynamic-calib-steps');
+            container.innerHTML = '';
+            steps.forEach((step, idx) => {
+                let stepNum = idx + 1;
+
+                let stepDiv = document.createElement('div');
+                stepDiv.className = 'calib-step';
+                stepDiv.id = 'step-' + stepNum;
+
+                let btnDisplay = (stepNum === 1) ? 'block' : 'none';
+
+                stepDiv.innerHTML = `
+                    <div class="step-icon"></div>
+                    <div style="display:flex; flex-direction:column; text-align:left; flex:1; margin-right:10px;">
+                        <span class="step-text" style="font-weight:bold;">[第${stepNum}步] ${step.name}</span>
+                        ${step.desc ? `<span style="font-size:0.75rem; color:#8899aa; margin-top:2px;">${step.desc}</span>` : ''}
+                    </div>
+                    <button class="cyber-btn" style="width:auto; padding:5px 14px; margin:0; display:${btnDisplay}; min-height:unset; clip-path:polygon(12% 0, 100% 0, 100% 50%, 88% 100%, 0 100%, 0 50%); font-size:0.85rem;" onclick="doCalibrateStep(${stepNum}, '${step.id}')">采集姿态</button>
+                `;
+                container.appendChild(stepDiv);
+            });
+        }
+
+        function updateCalibImage(stepIndex) {
+            const leftImg = document.getElementById('left-hand-image');
+            const rightImg = document.getElementById('right-hand-image');
+            const mainImg = document.getElementById('main-hand-image');
+
+            if (leftImg) {
+                leftImg.src = calibImagesLeft[stepIndex] || calibImagesLeft['default'];
+            }
+            if (rightImg) {
+                rightImg.src = calibImagesRight[stepIndex] || calibImagesRight['default'];
+            }
+            if (mainImg && !mainImg.src.includes('8081')) {
+                mainImg.src = '/static/dual_hands.jpg';
+            }
+
+            // 更新左右手卡片高亮/半透明聚焦效果
+            const leftCard = document.getElementById('card-left-hand');
+            const rightCard = document.getElementById('card-right-hand');
+            if (leftCard && rightCard) {
+                leftCard.classList.remove('active-target', 'dimmed');
+                rightCard.classList.remove('active-target', 'dimmed');
+
+                if (currentCalibTarget === 'left') {
+                    leftCard.classList.add('active-target');
+                    rightCard.classList.add('dimmed');
+                } else if (currentCalibTarget === 'right') {
+                    rightCard.classList.add('active-target');
+                    leftCard.classList.add('dimmed');
+                }
+            }
+        }
+
+        /* ================= 7. Mouse Orbit Controls for MuJoCo Stream ================= */
+        let isDraggingCam = false;
+        let lastCamX = 0;
+        let lastCamY = 0;
+        let pendingDx = 0;
+        let pendingDy = 0;
+        let pendingDz = 0;
+        let isFetchingCam = false;
+
+        function sendCamUpdate() {
+            if (pendingDx === 0 && pendingDy === 0 && pendingDz === 0) return;
+            if (isFetchingCam) return;
+
+            isFetchingCam = true;
+            let host = window.location.hostname || 'localhost';
+            let url = `http://${host}:8081/cam?dx=${pendingDx}&dy=${pendingDy}&dz=${pendingDz}`;
+            pendingDx = 0; pendingDy = 0; pendingDz = 0;
+
+            fetch(url).then(r => r.text()).catch(() => {})
+            .finally(() => {
+                isFetchingCam = false;
+                if (pendingDx !== 0 || pendingDy !== 0 || pendingDz !== 0) {
+                    setTimeout(sendCamUpdate, 15);
+                }
+            });
+        }
+
+        const mainImg = document.getElementById('main-hand-image');
+        mainImg.ondragstart = () => false;
+
+        mainImg.addEventListener('mousedown', (e) => {
+            isDraggingCam = true;
+            lastCamX = e.clientX;
+            lastCamY = e.clientY;
+            mainImg.style.cursor = 'grabbing';
+        });
+
+        window.addEventListener('mouseup', () => {
+            isDraggingCam = false;
+            mainImg.style.cursor = 'grab';
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDraggingCam) return;
+            let dx = e.clientX - lastCamX;
+            let dy = e.clientY - lastCamY;
+            lastCamX = e.clientX;
+            lastCamY = e.clientY;
+
+            if (mainImg.src.includes('8081')) {
+                pendingDx += dx;
+                pendingDy += dy;
+                sendCamUpdate();
+            }
+        });
+
+        mainImg.addEventListener('wheel', (e) => {
+            if (mainImg.src.includes('8081')) {
+                e.preventDefault();
+                pendingDz += e.deltaY;
+                sendCamUpdate();
+            }
+        }, { passive: false });
+    </script>
+</body>
+</html>

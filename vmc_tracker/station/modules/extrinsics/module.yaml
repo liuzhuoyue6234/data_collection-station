@@ -1,0 +1,8 @@
+name: extrinsics
+class: ExtrinsicsModule
+description: 灵巧手安装位姿、相机 / 雷达外参（可编辑 xyz/rpy，写覆盖文件，extrinsics_tf 即时重发）。
+depends_on: []
+actions:
+  extrinsics.set_frame: 改一条外参 id=head_camera|...|hand_inspire|hand_linker，xyz_rpy=[x,y,z,r,p,y]
+  extrinsics.reset_frame: 清掉某条覆盖，回到配置 / hands.yaml 默认
+  extrinsics.reset_all: 清掉全部覆盖

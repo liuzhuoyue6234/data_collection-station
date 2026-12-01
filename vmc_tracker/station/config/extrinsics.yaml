@@ -1,0 +1,33 @@
+# 传感器 / 灵巧手相对机器人的静态外参（P3 方案 A：可编辑 xyz/rpy，发 /tf_static）。
+# xyz 米，rpy 弧度（先绕 X、再 Y、再 Z）。parent → child。
+#
+# 相机 / 雷达初值是占位（近似 CAD），对照实物或标定板后再改；界面改完即时重发，
+# 覆盖值存在 data/extrinsics_overrides.yaml（不入库）。
+# 灵巧手默认从 hands.yaml 的 mount_xyz_rpy 读，也可在界面覆盖。
+
+frames:
+  head_camera:
+    label: 头部 Orbbec（光心 / 光学系）
+    parent: base_link
+    child: head_camera_link
+    xyz_rpy: [0.08, 0.0, 0.55, 0.0, 0.4, 0.0]   # 占位：头前方略俯视
+  left_wrist_camera:
+    label: 左腕 RealSense
+    parent: left_hand_Link
+    child: wrist_camera_link
+    xyz_rpy: [0.0, 0.0, 0.02, 0.0, 0.0, 0.0]     # 占位：法兰外一点
+  right_wrist_camera:
+    label: 右腕 RealSense
+    parent: right_hand_Link
+    child: right_wrist_camera_link
+    xyz_rpy: [0.0, 0.0, 0.02, 0.0, 0.0, 0.0]
+  lidar:
+    label: RoboSense Airy
+    parent: base_link
+    child: lidar_chin_link
+    xyz_rpy: [0.12, 0.0, 0.35, 0.0, 0.2, 0.0]    # 占位：胸前略俯视
+
+# 灵巧手：从 hands.yaml 读 mount_parent / root_link / mount_xyz_rpy；这里只列 id。
+hands:
+  - inspire
+  - linker

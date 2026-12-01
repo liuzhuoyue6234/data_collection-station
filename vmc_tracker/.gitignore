@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+patent/.pylib/
+
+# Node / 前端
+node_modules/
+.pnpm-store/
+
+# Gradle / Kotlin / 编译产物
+.gradle/
+.kotlin/
+build/
+dist/
+target/
+out/production/
+
+# ROS 2 colcon
+install/
+log/
+
+# 录包（数据量大，不入库；slimevr_163304 是小样例，保留）
+/vmc_2*/
+*.db3
+
+# station 运行时数据
+station/data/
+station/logs/
+
+# nRF 接收性能测试结果
+analysis/nrf_rx_runs/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+*.swp
+.DS_Store

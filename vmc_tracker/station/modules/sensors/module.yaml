@@ -1,0 +1,8 @@
+name: sensors
+class: SensorsModule
+description: 读 sensors.yaml；维护每个传感器的「启用」选择（P0 只有启用），按启用驱动 supervisor。
+depends_on: []
+capabilities:
+  sensors.catalog: 传感器目录（含启用状态）
+actions:
+  sensors.set_enabled: 启用 / 停用一个传感器（同组一起改；必选的不能关）

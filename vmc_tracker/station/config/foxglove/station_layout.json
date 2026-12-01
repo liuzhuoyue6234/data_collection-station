@@ -1,0 +1,327 @@
+{
+  "configById": {
+    "3D!station": {
+      "foxglovePanelTitle": "3D：双臂 / 两只手 / 雷达 / IK 目标",
+      "followMode": "follow-pose",
+      "followTf": "base_link",
+      "scene": {
+        "meshUpAxis": "z_up",
+        "labelScaleFactor": 0.4,
+        "transforms": {
+          "showLabel": false,
+          "axisScale": 0.6
+        }
+      },
+      "cameraState": {
+        "perspective": true,
+        "distance": 2.6,
+        "phi": 62,
+        "thetaOffset": 140,
+        "target": [
+          0,
+          0,
+          0.6
+        ],
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "fovy": 45,
+        "near": 0.01,
+        "far": 5000
+      },
+      "topics": {
+        "/viz/lidar/points": {
+          "visible": true,
+          "pointSize": 2,
+          "colorField": "z",
+          "colorMode": "colormap",
+          "colorMap": "turbo"
+        },
+        "/slimevr/ik_target/Left": {
+          "visible": true
+        },
+        "/slimevr/ik_target/Right": {
+          "visible": true
+        },
+        "/slimevr/skeleton/markers": {
+          "visible": false
+        },
+        "/station/compare/markers": {
+          "visible": true
+        },
+        "/station/calib/markers": {
+          "visible": true
+        }
+      },
+      "layers": {
+        "grid": {
+          "visible": true,
+          "frameLocked": true,
+          "label": "Grid",
+          "instanceId": "grid",
+          "layerId": "foxglove.Grid",
+          "frameId": "base_link",
+          "size": 4,
+          "divisions": 8,
+          "lineWidth": 1,
+          "color": "#248eff",
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ]
+        },
+        "urdf-arm": {
+          "visible": true,
+          "instanceId": "urdf-arm",
+          "layerId": "foxglove.Urdf",
+          "label": "天机双臂",
+          "sourceType": "url",
+          "url": "http://127.0.0.1:8799/arm.urdf",
+          "filePath": "",
+          "parameter": "",
+          "topic": "",
+          "framePrefix": "",
+          "controlMode": "transforms",
+          "jointStatesTopic": "",
+          "displayMode": "auto",
+          "fallbackColor": "#ffffff",
+          "showAxis": false,
+          "axisScale": 1,
+          "showOutlines": true,
+          "opacity": 1
+        },
+        "urdf-inspire-l": {
+          "visible": true,
+          "instanceId": "urdf-inspire-l",
+          "layerId": "foxglove.Urdf",
+          "label": "因时手（左臂）",
+          "sourceType": "url",
+          "url": "http://127.0.0.1:8799/inspire_l.urdf",
+          "filePath": "",
+          "parameter": "",
+          "topic": "",
+          "framePrefix": "",
+          "controlMode": "transforms",
+          "jointStatesTopic": "",
+          "displayMode": "auto",
+          "fallbackColor": "#ffffff",
+          "showAxis": false,
+          "axisScale": 1,
+          "showOutlines": true,
+          "opacity": 1
+        },
+        "urdf-linker": {
+          "visible": true,
+          "instanceId": "urdf-linker",
+          "layerId": "foxglove.Urdf",
+          "label": "灵心巧手 L6（右臂）",
+          "sourceType": "url",
+          "url": "http://127.0.0.1:8799/linker.urdf",
+          "filePath": "",
+          "parameter": "",
+          "topic": "",
+          "framePrefix": "",
+          "controlMode": "transforms",
+          "jointStatesTopic": "",
+          "displayMode": "auto",
+          "fallbackColor": "#ffffff",
+          "showAxis": false,
+          "axisScale": 1,
+          "showOutlines": true,
+          "opacity": 1
+        }
+      }
+    },
+    "Image!head": {
+      "foxglovePanelTitle": "头部 Orbbec",
+      "imageMode": {
+        "imageTopic": "/viz/head_camera/color"
+      }
+    },
+    "Image!leftwrist": {
+      "foxglovePanelTitle": "左腕 RealSense infra1（可改 infra2）",
+      "imageMode": {
+        "imageTopic": "/viz/left_wrist_camera/infra1"
+      }
+    },
+    "Image!rightwrist": {
+      "foxglovePanelTitle": "右腕 RealSense infra1（可改 infra2）",
+      "imageMode": {
+        "imageTopic": "/viz/right_wrist_camera/infra1"
+      }
+    },
+    "Plot!arms": {
+      "foxglovePanelTitle": "左臂 实测 / 命令（肘、肩 pitch，rad）；右臂只画命令",
+      "paths": [
+        {
+          "value": "/left/joint_states.position[0]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "左肘 实测"
+        },
+        {
+          "value": "/left/arm_target_q.data[3]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "左肘 命令"
+        },
+        {
+          "value": "/left/joint_states.position[1]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "左肩pitch 实测"
+        },
+        {
+          "value": "/left/arm_target_q.data[0]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "左肩pitch 命令"
+        },
+        {
+          "value": "/arm_target_q.data[3]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "右肘 命令"
+        },
+        {
+          "value": "/arm_target_q.data[0]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "右肩pitch 命令"
+        }
+      ],
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "xAxisVal": "timestamp",
+      "followingViewWidth": 20
+    },
+    "Plot!hands": {
+      "foxglovePanelTitle": "灵巧手：因时命令（0–1000）、Linker 命令 / 实测（0–255）",
+      "paths": [
+        {
+          "value": "/cb_left_hand_control_cmd.position[0]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "因时 0"
+        },
+        {
+          "value": "/cb_left_hand_control_cmd.position[3]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "因时 3"
+        },
+        {
+          "value": "/cb_left_hand_control_cmd.position[4]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "因时 4"
+        },
+        {
+          "value": "/cb_right_hand_control_cmd.position[0]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "Linker 命令 0"
+        },
+        {
+          "value": "/cb_right_hand_state.position[0]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "Linker 实测 0"
+        },
+        {
+          "value": "/cb_right_hand_control_cmd.position[2]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "Linker 命令 2"
+        },
+        {
+          "value": "/cb_right_hand_state.position[2]",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "Linker 实测 2"
+        }
+      ],
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "xAxisVal": "timestamp",
+      "followingViewWidth": 20
+    },
+    "RawMessages!status": {
+      "foxglovePanelTitle": "遥操状态",
+      "topicPath": "/slimevr/teleop_status",
+      "diffEnabled": false,
+      "expansion": "all"
+    },
+    "RawMessages!alarm": {
+      "foxglovePanelTitle": "动捕报警",
+      "topicPath": "/slimevr/mocap_alarm",
+      "diffEnabled": false,
+      "expansion": "all"
+    },
+    "RosOut!log": {
+      "foxglovePanelTitle": "ROS 日志",
+      "searchTerms": [],
+      "minLogLevel": 2
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {},
+  "playbackConfig": {
+    "speed": 1.0
+  },
+  "layout": {
+    "direction": "row",
+    "first": "3D!station",
+    "second": {
+      "direction": "column",
+      "first": {
+        "direction": "row",
+        "first": "Image!head",
+        "second": {
+          "direction": "row",
+          "first": "Image!leftwrist",
+          "second": "Image!rightwrist",
+          "splitPercentage": 50
+        },
+        "splitPercentage": 34
+      },
+      "second": {
+        "direction": "column",
+        "first": {
+          "direction": "row",
+          "first": "Plot!arms",
+          "second": "Plot!hands",
+          "splitPercentage": 50
+        },
+        "second": {
+          "direction": "row",
+          "first": {
+            "direction": "column",
+            "first": "RawMessages!status",
+            "second": "RawMessages!alarm",
+            "splitPercentage": 70
+          },
+          "second": "RosOut!log",
+          "splitPercentage": 45
+        },
+        "splitPercentage": 55
+      },
+      "splitPercentage": 35
+    },
+    "splitPercentage": 50
+  }
+}

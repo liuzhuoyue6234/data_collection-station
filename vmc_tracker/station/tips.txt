@@ -1,0 +1,4 @@
+需要每次运行完删除的：
+运行station会产生日志  /home/guoen/vmc_tracker/station/logs
+运行slimeserver 会产生日志  /home/guoen/.gradle/daemon
+

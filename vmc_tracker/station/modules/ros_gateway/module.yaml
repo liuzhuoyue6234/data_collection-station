@@ -1,0 +1,18 @@
+name: ros_gateway
+class: RosGateway
+description: ROS 订阅、发布、话题频率统计。全后端只有这个模块 import rclpy，在独立线程里 spin。
+depends_on: []
+capabilities:
+  ros.topic_age: 话题最近一条消息距今秒数（自动开始统计）
+  ros.topic_rate: 话题最近几秒的频率 Hz
+  ros.topic_bw: 话题最近几秒的字节率 B/s（序列化后的大小）
+  ros.watching: 某个话题是否已经在统计
+  ros.unwatch: 停止统计某个话题（释放 raw 订阅；录制临时统计图像、点云后调用）
+  ros.publishers: 话题当前的发布者数量
+  ros.subscribe: 订阅并把消息回调到 asyncio
+  ros.publish: 发布一条消息（字段字典或现成的消息对象）
+  ros.topics: 当前 ROS 图里的话题和类型
+  ros.message: 按类型名取消息类（构造嵌套消息用，调用方不 import ROS 包）
+  ros.now: 当前 ROS 时间，给 header.stamp
+  ros.call_service: 调用服务（async），返回响应
+actions: {}

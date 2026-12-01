@@ -1,0 +1,22 @@
+name: recorder
+class: RecorderModule
+description: 按演示录制（MCAP + episode.json）：录制预设与勾选、预检（话题频率、码率、磁盘）、录制中断档监测、标注、自动质检。
+depends_on: [sensors, ros_gateway]
+interlock:
+  rec.not_recording: 当前没有在录制
+events:
+  rec.started: 开始录制，带目录和话题数
+  rec.stopped: 录制结束（interrupted 为真表示自动中断：机械臂断电、磁盘快满、录包进程退出）
+  rec.labeled: 已标注并写好 episode.json（丢弃的已移到 _discarded/）
+  rec.qa_done: 质检完成
+actions:
+  rec.set_profile: 选录制预设 profile=showcase/full/minimal（勾选重置为预设内容）
+  rec.set_stream: 勾选 / 取消一个传感器数据流 stream=<传感器>.<流>，record=true/false
+  rec.set_topic: 勾选 / 取消一个非传感器话题 topic=/xxx，record=true/false（可以加预设里没有的话题）
+  rec.precheck: 预检：勾选的话题频率和码率、存储目录、磁盘够录多久。只有存储 / 磁盘问题会拒绝开始
+  rec.start: 开始录一段 task（必填）、operator、scene、notes
+  rec.stop: 结束录制，进入等标注
+  rec.label: 标注 label=success/fail/discard，可带 notes；写 episode.json，丢弃的移到 _discarded/，之后自动质检
+  rec.qa: 对某段演示重跑质检 directory=<演示目录>
+  rec.analyze: 对某段演示跑 analysis/analyze_vmc_bag.py，结果写到 <dir>/analysis/
+  rec.list: 最近的演示列表 limit=20

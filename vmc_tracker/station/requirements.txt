@@ -1,0 +1,12 @@
+# 装进 --system-site-packages 的 venv（用系统 / ROS 的 rclpy）：
+#   python3 -m venv --system-site-packages .venv && .venv/bin/pip install -r station/requirements.txt
+fastapi==0.162.5
+uvicorn[standard]==0.54.0
+nicegui==4.0.0
+pydantic==2.14.3
+PyYAML==6.0.1
+websockets==17.4
+pyserial==3.5
+flatbuffers==22.10.26   # SolarXR 生成代码的运行时，版本与 flatc 一致
+httpx==0.28.1
+pytest==7.4.4

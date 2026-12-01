@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Linker Hand - 遥操作虚拟现实系统</title>
+    <style>
+        :root {
+            --primary-cyan: #00f3ff;
+            --primary-blue: #0066ff;
+            --bg-dark: #020b14;
+            --bg-panel: rgba(2, 18, 36, 0.7);
+        }
+        
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            font-family: 'Inter', 'Segoe UI', sans-serif;
+            background-color: var(--bg-dark);
+            color: #ffffff;
+            overflow: hidden;
+        }
+
+        /* Perspective Grid Background */
+        .grid-bg {
+            position: absolute;
+            bottom: -20%;
+            left: -50%;
+            width: 200%;
+            height: 80%;
+            background-image: 
+                linear-gradient(rgba(0, 243, 255, 0.15) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 243, 255, 0.15) 1px, transparent 1px);
+            background-size: 50px 50px;
+            transform: perspective(600px) rotateX(60deg);
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Top Bar Decoration */
+        .top-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 40px;
+            background: linear-gradient(90deg, transparent, rgba(0, 102, 255, 0.4), transparent);
+            clip-path: polygon(0 0, 100% 0, 95% 100%, 5% 100%);
+            z-index: 10;
+        }
+
+        .container {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100%;
+            padding: 40px;
+            box-sizing: border-box;
+        }
+
+        .header {
+            text-align: center;
+            margin-top: 20px;
+            margin-bottom: 60px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 600;
+            letter-spacing: 4px;
+            margin: 0;
+            text-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+        }
+
+        .header p {
+            font-size: 1rem;
+            color: #88c0d0;
+            letter-spacing: 2px;
+            margin-top: 10px;
+        }
+
+        .main-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            max-width: 1400px;
+            flex: 1;
+        }
+
+        /* Left Panel - Status */
+        .status-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+        }
+
+        .status-box {
+            background: var(--bg-panel);
+            border-left: 4px solid var(--primary-cyan);
+            padding: 20px;
+            position: relative;
+            box-shadow: inset 0 0 20px rgba(0, 243, 255, 0.05);
+            backdrop-filter: blur(5px);
+        }
+
+        .status-box::before, .status-box::after {
+            content: '';
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            border: 1px solid var(--primary-cyan);
+        }
+        .status-box::before { top: 0; right: 0; border-bottom: none; border-left: none; }
+        .status-box::after { bottom: 0; right: 0; border-top: none; border-left: none; }
+
+        .status-title {
+            font-size: 1.2rem;
+            color: var(--primary-cyan);
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: bold;
+        }
+
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: #00ff66;
+            box-shadow: 0 0 10px #00ff66;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 5px #00ff66; opacity: 1; }
+            50% { box-shadow: 0 0 15px #00ff66; opacity: 0.6; }
+            100% { box-shadow: 0 0 5px #00ff66; opacity: 1; }
+        }
+
+        .status-item {
+            font-size: 0.9rem;
+            color: #a0b0c0;
+            margin: 8px 0;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .status-val { color: #fff; font-weight: bold; }
+
+        /* Center Image */
+        .center-model {
+            flex: 2;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        .center-model img {
+            max-width: 85%;
+            max-height: 60vh;
+            filter: drop-shadow(0 0 25px rgba(0, 243, 255, 0.4));
+            animation: float 4s ease-in-out infinite;
+            /* Screen blend mode to drop the black background of the generated image */
+            mix-blend-mode: screen; 
+            border-radius: 20px;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-15px); }
+            100% { transform: translateY(0px); }
+        }
+
+        /* Right Panel - Actions */
+        .action-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 35px;
+            align-items: flex-end;
+        }
+
+        .cyber-btn {
+            position: relative;
+            background: rgba(0, 102, 255, 0.15);
+            color: white;
+            border: 1px solid var(--primary-cyan);
+            padding: 15px 40px;
+            cursor: pointer;
+            outline: none;
+            width: 320px;
+            text-align: left;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.15);
+            /* Slanted edge effect using clip-path similar to the reference image */
+            clip-path: polygon(10% 0, 100% 0, 100% 50%, 90% 100%, 0 100%, 0 50%);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .cyber-btn::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: 5px;
+            background-color: var(--primary-cyan);
+            transition: width 0.3s ease;
+        }
+
+        .cyber-btn:hover {
+            background: rgba(0, 243, 255, 0.15);
+            box-shadow: 0 0 25px rgba(0, 243, 255, 0.4);
+        }
+        
+        .cyber-btn:hover::before {
+            width: 100%;
+            opacity: 0.1;
+        }
+
+        .cyber-btn .en-text {
+            font-size: 0.85rem;
+            color: var(--primary-cyan);
+            margin-bottom: 5px;
+            z-index: 2;
+            letter-spacing: 1px;
+        }
+
+        .cyber-btn .cn-text {
+            font-size: 1.3rem;
+            font-weight: 600;
+            z-index: 2;
+            text-shadow: 0 0 5px rgba(255,255,255,0.5);
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Perspective Grid Background -->
+    <div class="grid-bg"></div>
+    <div class="top-bar"></div>
+
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>LINKER HAND 遥操作孪生系统</h1>
+            <p>Linker Hand Teleoperation Digital Twin System</p>
+        </div>
+
+        <div class="main-content">
+            <!-- Left: Status Info (Extracted from README_lotus.md) -->
+            <div class="status-panel">
+                <div class="status-box">
+                    <div class="status-title">
+                        <div class="status-indicator"></div>
+                        物理底层驱动 (SDK)
+                    </div>
+                    <div class="status-item"><span>通讯协议</span> <span class="status-val">极速 UDP / 非透传</span></div>
+                    <div class="status-item"><span>采样率</span> <span class="status-val">70 Hz</span></div>
+                    <div class="status-item"><span>端到端延时</span> <span class="status-val">~35 ms</span></div>
+                </div>
+
+                <div class="status-box">
+                    <div class="status-title">
+                        <div class="status-indicator"></div>
+                        数字孪生引擎 (Sim)
+                    </div>
+                    <div class="status-item"><span>引擎核心</span> <span class="status-val">MuJoCo</span></div>
+                    <div class="status-item"><span>机械映射</span> <span class="status-val">欠驱动软路由 1对多</span></div>
+                    <div class="status-item"><span>QoS策略</span> <span class="status-val">RELIABLE 同步</span></div>
+                </div>
+            </div>
+
+            <!-- Center: 3D Wireframe generated image -->
+            <div class="center-model">
+                <img src="/home/admi/.gemini/antigravity/brain/2bc2f57d-2016-448e-ac67-7d2321555864/wireframe_hand_1789616528257.jpg" alt="3D Wireframe Hand">
+            </div>
+
+            <!-- Right: Action Menu (Extracted from README_lotus.md) -->
+            <div class="action-panel">
+                <button class="cyber-btn" onclick="alert('执行：启动全局手势标定，并开启虚实同步遥控与 Bag 数据录制模式。')">
+                    <span class="en-text">Teleop & Record Task</span>
+                    <span class="cn-text">同步遥控与录制</span>
+                </button>
+
+                <button class="cyber-btn" onclick="alert('执行：扫描本地 Bag 文件并向真机与仿真环境全网回放历史动作。')">
+                    <span class="en-text">History Replay Task</span>
+                    <span class="cn-text">历史动作回放</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+</body>
+</html>

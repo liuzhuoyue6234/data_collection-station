@@ -1,0 +1,12 @@
+name: calibration
+class: CalibrationModule
+description: SlimeVR 标定向导（Full reset → Mounting reset；可选仅验证）、标定记录、两步 reset 完成互锁。
+depends_on: [slimevr, skeleton, teleop]
+interlock:
+  calib.validated: 本次 SlimeVR Server 进程里两步 reset 已完成（Server 重启、再做 Full / Mounting reset 都会失效）
+  calib.not_running: 当前不在 SlimeVR 标定流程中
+actions:
+  calib.start: 开始向导。mode=full（两步 reset）/ verify_only（只做动态验证，暂保留）
+  calib.retry: 向导停在没通过的步骤上时，重做这一步
+  calib.abort: 中止向导（之后 calib.validated 为假）
+  calib.reset_yaw: 只校 yaw（不清除标定结果，要求机械臂 STOP）

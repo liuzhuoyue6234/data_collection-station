@@ -1,0 +1,7 @@
+name: slimevr
+class: SlimeVRModule
+description: SlimeVR Server 的启停（经 supervisor）和 vrconfig.yml 配置检查。P0 不发 reset 动作。
+depends_on: []
+actions:
+  slimevr.check_config: 读 server/desktop/vrconfig.yml，检查 reset 模式、约束、VMC 和 8 个部位
+  slimevr.open_gui: 拉起 SlimeVR GUI（pnpm gui），用于分配部位、改设置

@@ -1,0 +1,8 @@
+name: health
+class: HealthModule
+description: 启动前自检（环境、端口与进程冲突、设备、SlimeVR 配置、手套标定）；运行中话题频率监测。
+depends_on: [ros_gateway, sensors, slimevr, glove]
+interlock:
+  mocap.ok: 动捕无 STALE（来自 /slimevr/teleop_status）
+actions:
+  health.precheck: 跑一遍自检，返回每一项的结果

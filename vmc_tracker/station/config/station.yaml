@@ -1,0 +1,273 @@
+# station 主配置。设备差异写在这里、sensors.yaml、hands.yaml，不改代码。
+# 同目录下的 station.local.yaml（不入库）会按键深度合并覆盖本文件，用于本机临时改动。
+#
+# 字符串里的 ${a.b.c} 在加载时按合并后的配置展开，例如 ${hands.inspire.serial}。
+
+api:
+  host: 127.0.0.1
+  port: 8790
+
+ui:
+  host: 127.0.0.1
+  port: 8791
+  # 控制面板心跳。启用后面板失联超过 timeout_s，机械臂处于 RUN 时后端发 stop。
+  heartbeat:
+    enabled: true
+    timeout_s: 3.0
+
+ros:
+  setup: /opt/ros/jazzy/setup.bash
+  # 按顺序 source 各工作空间的 local_setup.bash（不用 setup.bash，否则前缀链会被重置）。
+  workspaces:
+    - /home/guoen/projects/1/inspire_hand_485_ros2/install
+    - /home/guoen/ros2_ws_src/install
+    - /home/guoen/projects/airy_ws/install
+    - /home/guoen/projects/realsense_ws/install
+    - /home/guoen/projects/Orbbec_ws/install
+    - /home/guoen/projects/1/linker-hand/linker_hand_ros2_sdk/install
+  # 自检时确认这些包能找到；缺了对应服务起不来。
+  required_packages:
+    tianji_robot_description: arm_stack
+    arm_bridge: arm_stack
+    foxglove_bridge: arm_stack
+    realsense2_camera: arm_stack
+    orbbec_camera: arm_stack
+    rslidar_sdk: arm_stack
+    linker_hand_ros2_sdk: linker_driver
+
+paths:
+  repo: /home/guoen/vmc_tracker
+  slimevr_root: /home/guoen/vmc_tracker/SlimeVR-Server-main
+  slimevr_vrconfig: /home/guoen/vmc_tracker/SlimeVR-Server-main/server/desktop/vrconfig.yml
+  glove_project: /home/guoen/projects/1
+  data: /home/guoen/vmc_tracker/station/data
+  logs: /home/guoen/vmc_tracker/station/logs
+
+slimevr:
+  # 配置检查的期望值（STATION_DESIGN.md 1.2、6.1）。
+  expect:
+    reset_mode: TPOSE_UP
+    enforce_constraints: false
+    vmc_enabled: true
+    vmc_port_out: 39539
+    vmc_address: 127.0.0.1
+    designations: [body:chest, body:waist, body:left_upper_arm, body:left_lower_arm, body:left_hand,
+                   body:right_upper_arm, body:right_lower_arm, body:right_hand]
+
+health:
+  min_free_disk_gb: 20
+  # 运行中话题频率低于期望值的这个比例就判为偏低。
+  rate_low_ratio: 0.6
+  arm_controller: 192.168.10.190
+
+
+# 火柴人（STATION_DESIGN.md 7.1）。SlimeVR → base_link：p_base = Rz(yaw) · M · p_slime。
+# M 默认按 OpenVR 约定（SlimeVR −Z 前、+X 右、Y 上）；yaw 每次 Mounting reset 按 T 姿自动求，
+# 存在 data/state.json，界面上也能手动改。
+skeleton:
+  url: ws://127.0.0.1:21110
+  min_interval_ms: 33              # SolarXR 数据流最小间隔（约 30 Hz）
+  publish_hz: 30
+  slimevr_to_base: [[0, 0, -1], [-1, 0, 0], [0, 1, 0]]
+  yaw_deg: 0.0
+  placement: side                  # side 并排 / overlay 叠加（界面可切）
+  side_offset: [0.0, 1.0, 0.0]     # 并排：火柴人两肩中点相对机器人两肩中点的偏移（米）
+  # 机器人两肩（逆解的肩点 S，vmc_receiver 启动日志里的 S=），火柴人摆放和对照箭头的起点。
+  robot_shoulders: { left: [0.0, 0.2394, 0.0125], right: [0.0, -0.237, 0.0125] }
+  parts: [HEAD, NECK, UPPER_CHEST, CHEST, WAIST, HIP,
+          LEFT_SHOULDER, LEFT_UPPER_ARM, LEFT_LOWER_ARM, LEFT_HAND,
+          RIGHT_SHOULDER, RIGHT_UPPER_ARM, RIGHT_LOWER_ARM, RIGHT_HAND,
+          LEFT_UPPER_LEG, LEFT_LOWER_LEG, LEFT_FOOT, RIGHT_UPPER_LEG, RIGHT_LOWER_LEG, RIGHT_FOOT]
+
+# SlimeVR 标定向导（7.3）：姿势和台词在 config/poses/<pose_file>。
+calibration:
+  pose_file: slimevr_tpose_up.yaml
+
+# 显示转发（10.2）：图像 / 点云降到这些频率；关掉的流从 viz_relays.yaml 删掉，节点退订。
+viz:
+  rates: { image_hz: 10, points_hz: 5, other_hz: 30 }
+
+# 机械臂 launch 参数（改了要重启 arm_stack）。存在 data/state.json 的 arm_params。
+arm_params:
+  hw_speed_ratio: "40"
+  hw_acc_ratio: "40"
+  impedance_kp: "25.0"
+  impedance_kd: "0.5"
+  cmd_hz: "500"
+
+# 机械臂断电 / 失联检测与恢复（9.3、9.4）。
+# 默认只用「实测停更」和控制器 ping。不再默认用「数值完全不变」：
+# 臂静止时编码器读数可以连续多帧相同；station 负载下 /joint_states 收包也会抖到
+# 0.3–0.4 s，旧逻辑会把这两种情况都误报成 ARM_LOST。若以后有 /arm_status 帧计数再开冻值检测。
+teleop:
+  lost_s: 0.5                      # 某臂实测超过这么久没来
+  freeze_detect: false             # 冻值检测默认关（静止 / 收包抖动会误报）
+  freeze_s: 1.0                    # 仅 freeze_detect=true 时用：仍在收包且数值不变超过这么久
+  freeze_rx_s: 0.1                 # 仅 freeze_detect=true 时用：收包年龄须 ≤ 此值才算「仍在收」
+  ping_fail_count: 3               # 控制器（health.arm_controller）连续 ping 不通的次数
+  stable_window_s: 0.5             # 恢复：实测在这个窗口里
+  stable_max_deg: 0.5              #       各关节变化都小于它才算稳定
+  recover_timeout_s: 30
+  reseed_timeout_s: 5
+  enable_services: { right: /arm_enable, left: /left/arm_enable }
+
+# 按演示录制（STATION_DESIGN.md 第 11、12 节）。预设在 config/profiles/。
+# 只有存储问题（外置盘没挂载、剩余空间不够）拒绝开始；话题缺失、标定没验证只警告。
+recorder:
+  root: /media/guoen/BAG_STORAGE/station_episodes
+  require_mount: /media/guoen/BAG_STORAGE     # 不是挂载点（外置盘没插）就拒绝录制，不退回根分区
+  default_profile: showcase
+  storage_preset: zstd_small
+  max_bag_size_bytes: 3000000000              # 按大小分文件（同 record_bag.sh 的 -b）
+  min_free_minutes: 10                        # 剩余空间按实测码率至少够录这么久
+  reserve_gb: 5                               # 另外留这么多；录制中低于它自动结束
+  probe_s: 4.5                                # 预检时新开始统计的话题要等这么久（频率窗口 3 s）
+  start_timeout_s: 15
+  stop_timeout_s: 20                          # SIGINT 后等 ros2 bag record 收尾
+  release_idle_s: 60                          # 空闲这么久后释放录制临时加的统计（图像、点云的 raw 订阅）
+  qa:
+    auto: true                                # 标注后自动质检（丢弃的不做）
+    max_gap_s: 0.5                            # 断档：间隔超过 max(max_gap_s, gap_factor / 期望频率)
+    gap_factor: 5.0
+    edge_tolerance_s: 2.0                     # 开头晚于 / 结尾早于这么久才有 / 没数据记问题
+    continuous_topics: [/tf, /inspire_hand/joint_states, /linker_hand/joint_states, /slimevr/skeleton/markers]
+  hotkeys: { toggle: F9, success: "1", fail: "2", discard: "3" }
+  launch_file: ${paths.repo}/bringup_vmc_devices.launch.py
+  code_files:                                 # sha256 写进 episode.json 的 code_version
+    - ${paths.repo}/vmc_receiver.py
+    - ${paths.repo}/urdf_asset_server.py
+    - ${paths.glove_project}/teleop-udp.py
+    - ${paths.glove_project}/teleop-uart.py
+    - /home/guoen/ros2_ws_src/install/arm_bridge/lib/arm_bridge/arm_bridge
+
+# 互锁规则：动作 → 必须为真的条件。新增条件只改这里和登记条件的模块。
+interlock:
+  rules:
+    arm.run: [arm.link_ok, arm.seeded, arm.not_estopped, mocap.ok, calib.validated, calib.not_running,
+              glove.not_calibrating, ui.heartbeat]
+    arm.home: [arm.link_ok, arm.seeded, arm.not_estopped]
+    arm.reseed: [arm.stopped, arm.link_ok]
+    glove.start: [glove.calib_files_ok, glove.not_calibrating]
+    glove.calibrate: [arm.stopped, glove.not_calibrating, rec.not_recording]
+    slimevr.reset: [arm.stopped]
+    calib.start: [arm.stopped, glove.not_calibrating, rec.not_recording]
+    calib.reset_yaw: [arm.stopped]
+
+# 服务。字段：
+#   cmd / cwd / env / env_unset / path_prepend   进程怎么起
+#   ros_env        用 core/env.py 组装的 ROS 环境
+#   depends_on     这些服务就绪后才启动
+#   requires       互锁条件，全部为真才启动
+#   ready          就绪判断：tcp / topics_fresh / delay_s，timeout_s 内不满足判为超时
+#   exclusive      独占资源，启动前检查有没有被别的进程占用：
+#                    tcp:端口  udp:端口  dev:设备路径  odev:可选设备（不存在放行）
+#                    shm:文件  hidraw:vid:pid  proc:命令行正则
+#   before_stop    停止前先调用的动作
+#   adopt_external 资源已被外部同类进程占用时视为「外部运行」，不报冲突，也不由 station 停止
+#   autostart      一键启动时是否启动
+#   variants       按 variant_from 指向的配置值选一组覆盖字段
+services:
+  slimevr_server:
+    label: SlimeVR Server
+    # --offline：不访问 Maven；依赖已钉死并缓存在 ~/.gradle。清缓存或改依赖后先去掉本参数拉一次。
+    cmd: ["./gradlew", ":server:desktop:run", "--no-daemon", "--offline"]
+    cwd: ${paths.slimevr_root}
+    # 只用 SlimeNRF（USB），不需要 WiFi 追踪器的 UDP 发现广播；开关热点时它曾把 Server 拖垮。
+    env: { SLIMEVR_UDP_DISCOVERY: "0" }
+    env_unset: [http_proxy, https_proxy, HTTP_PROXY, HTTPS_PROXY, ALL_PROXY, all_proxy]
+    ready: { tcp: 127.0.0.1:21110, timeout_s: 120 }
+    exclusive: ["tcp:21110", "hidraw:1209:7690"]
+    adopt_external: true
+    stop_timeouts: [10, 5, 3]
+
+  slimevr_gui:
+    label: SlimeVR GUI
+    cmd: ["pnpm", "gui"]
+    cwd: ${paths.slimevr_root}
+    path_prepend: [/home/guoen/.nvm/versions/node/v22.23.1/bin]
+    env_unset: [http_proxy, https_proxy, HTTP_PROXY, HTTPS_PROXY, ALL_PROXY, all_proxy]
+    depends_on: [slimevr_server]
+    autostart: false
+
+  arm_stack:
+    label: 机械臂 + 相机 + 雷达 + Foxglove 桥
+    cmd: ["ros2", "launch", "/home/guoen/vmc_tracker/bringup_vmc_devices.launch.py",
+          "enable_inspire_hand:=false", "enable_inspire_hand_state:=false",
+          "enable_inspire_hand_rviz:=false", "use_rviz:=false"]
+    ros_env: true
+    depends_on: [slimevr_server]
+    ready: { topics_fresh: [/joint_states, /left/joint_states], timeout_s: 20 }
+    exclusive: ["shm:/var/tmp/AAA_shm", "udp:4730", "udp:39539", "tcp:8765", "tcp:8799",
+                "proc:(^|/)arm_bridge( |$)", "proc:vmc_receiver\\.py"]
+    before_stop: arm.stop_then_hold
+    stop_timeouts: [8, 4, 2]
+
+  hands_viz:
+    label: 两只手的模型（URDF + 手状态转换）
+    cmd: ["ros2", "launch", "${paths.repo}/station/launch/hands_viz.launch.py",
+          "hands_yaml:=${paths.repo}/station/config/hands.yaml"]
+    ros_env: true
+    ready: { topics_fresh: [/inspire_hand/joint_states, /linker_hand/joint_states], timeout_s: 15 }
+    exclusive: ["proc:hand_state_adapter\\.py"]
+
+  viz_relay:
+    label: /viz 显示转发（降帧）
+    cmd: ["python3", "-u", "${paths.repo}/station/nodes/viz_relay.py",
+          "--config", "${paths.data}/run/viz_relays.yaml"]
+    ros_env: true
+    depends_on: [arm_stack]
+    ready: { delay_s: 1.0, timeout_s: 10 }
+    exclusive: ["proc:viz_relay\\.py"]
+
+  extrinsics_tf:
+    label: 外参 / 安装位姿静态 TF
+    cmd: ["python3", "-u", "${paths.repo}/station/nodes/extrinsics_tf.py",
+          "--config", "${paths.repo}/station/config/extrinsics.yaml",
+          "--overrides", "${paths.data}/extrinsics_overrides.yaml",
+          "--hands-yaml", "${paths.repo}/station/config/hands.yaml"]
+    ros_env: true
+    depends_on: [arm_stack]
+    ready: { delay_s: 0.5, timeout_s: 10 }
+    exclusive: ["proc:extrinsics_tf\\.py"]
+
+  linker_driver:
+    label: 灵心巧手 Linker 驱动
+    cmd: ["ros2", "run", "linker_hand_ros2_sdk", "linker_hand_sdk", "--ros-args",
+          "-p", "hand_type:=right", "-p", "hand_joint:=L6", "-p", "is_touch:=false",
+          "-p", "modbus:=${hands.linker.serial}"]
+    ros_env: true
+    ready: { topics_fresh: [/cb_right_hand_state], timeout_s: 10 }
+    exclusive: ["dev:${hands.linker.serial}", "proc:linker_hand_sdk", "proc:web_ui/app\\.py"]
+
+  glove_teleop:
+    label: 手套遥操
+    cwd: ${paths.glove_project}
+    ros_env: true
+    depends_on: [linker_driver]
+    requires: [glove.calib_files_ok]
+    ready: { topics_fresh: [/cb_right_hand_control_cmd, /cb_left_hand_control_cmd], timeout_s: 10 }
+    variant_from: gloves.transport
+    variants:
+      udp:
+        cmd: ["python3", "-u", "teleop-udp.py", "--mode", "dual", "--auto-start",
+              "--port", "${gloves.udp_port}",
+              "--left-dev-id", "${hands.inspire.glove_dev_id}",
+              "--right-dev-id", "${hands.linker.glove_dev_id}",
+              "--left-hand-port", "${hands.inspire.serial}", "--linker-type", "L6",
+              "--calib-left", "${hands.inspire.calib_file}",
+              "--calib-right", "${hands.linker.calib_file}"]
+        # 因时手串口可选：未插时 glove 模块把 --left-hand-port 改成 sim（脚本已禁止隐式回退）；
+        # 插着被占才拦（odev）。仍可单侧遥操 Linker。
+        exclusive: ["udp:${gloves.udp_port}", "odev:${hands.inspire.serial}",
+                    "proc:teleop[-_]udp\\.py", "proc:teleop[-_]uart\\.py", "proc:web_ui/app\\.py"]
+      uart:
+        cmd: ["python3", "-u", "teleop-uart.py", "--mode", "dual", "--auto-start",
+              "--left-glove-port", "${hands.inspire.glove_serial}",
+              "--right-glove-port", "${hands.linker.glove_serial}",
+              "--left-hand-port", "${hands.inspire.serial}", "--linker-type", "L6",
+              "--calib-left", "${hands.inspire.calib_file}",
+              "--calib-right", "${hands.linker.calib_file}"]
+        # 手套串口 / 因时手串口均可选；缺因时手串口时同样改成 sim，不挡整路启动
+        exclusive: ["odev:${hands.inspire.glove_serial}", "odev:${hands.linker.glove_serial}",
+                    "odev:${hands.inspire.serial}",
+                    "proc:teleop[-_]udp\\.py", "proc:teleop[-_]uart\\.py", "proc:web_ui/app\\.py"]

@@ -1,0 +1,12 @@
+[ERROR] [1794204529.460867908] [rosbag2_storage]: Could not open '/home/guoen/vmc_tracker/slimevr_200143' with 'mcap'. Error: No such file or directory
+[ERROR] [1794204529.460897376] [rosbag2_storage]: Could not load/open plugin with storage id: 'mcap'
+[INFO] [1794204529.460900652] [rosbag2_storage]: Available storage plugins: 'sqlite3', 'mcap', 
+build 0.84 s  躯干 86 层 + 肩座 2 盒，每臂 875 个表面点、65 个球，余量 10 mm
+小臂横扫穿过腹部                       侵入 关/开 122.7/ 0.0 mm（起点 0.0）  touch L/R 174/174  hold 1/1  末段误差 开−关 L/R +0/+0 mm  全程逐拍差最大 242.8 mm  retarget 4.61/9.88/10.0 ms  旧版会挡 L/R 143/143（共 384 拍）
+手往身体侧面里插                       侵入 关/开 122.4/ 0.0 mm（起点 0.0）  touch L/R 189/191  hold 0/0  末段误差 开−关 L/R +0/+0 mm  全程逐拍差最大 358.7 mm  retarget 5.14/9.49/12.7 ms  旧版会挡 L/R 209/209（共 384 拍）
+双手身前合拢交叉                       侵入 关/开 122.4/ 0.0 mm（起点 0.0）  touch L/R 166/166  hold 0/0  末段误差 开−关 L/R +0/+0 mm  全程逐拍差最大 188.1 mm  retarget 2.84/5.51/5.6 ms  旧版会挡 L/R 103/105（共 384 拍）
+手压头顶                           侵入 关/开 122.7/ 0.0 mm（起点 0.0）  touch L/R 209/209  hold 0/0  末段误差 开−关 L/R +0/+0 mm  全程逐拍差最大 393.4 mm  retarget 3.96/6.48/6.6 ms  旧版会挡 L/R 156/158（共 384 拍）
+正常：侧平举→上举→前伸→下垂                侵入 关/开   0.0/ 0.0 mm（起点 0.0）  touch L/R 0/0  hold 0/0  末段误差 开−关 L/R +0/+0 mm  全程逐拍差最大 0.0 mm  retarget 1.44/3.54/3.6 ms  旧版会挡 L/R 0/0（共 552 拍）
+正常：前伸屈肘手到胸前 10 cm              侵入 关/开   0.0/ 0.0 mm（起点 0.0）  touch L/R 0/0  hold 0/0  末段误差 开−关 L/R +0/+0 mm  全程逐拍差最大 0.0 mm  retarget 1.43/3.46/3.5 ms  旧版会挡 L/R 0/0（共 384 拍）
+正常：下垂屈肘端平                      侵入 关/开   0.0/ 0.0 mm（起点 0.0）  touch L/R 0/0  hold 0/0  末段误差 开−关 L/R +0/+0 mm  全程逐拍差最大 0.0 mm  retarget 1.51/3.57/3.7 ms  旧版会挡 L/R 0/0（共 384 拍）
+录包回放跳过：No storage could be initialized for the input URI: /home/guoen/vmc_tracker/slimevr_200143

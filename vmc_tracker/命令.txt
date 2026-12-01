@@ -1,0 +1,15 @@
+终端从腕部 link 到 R_hand_base_link 的静态 TF
+
+guoen@guoen:~$ /home/guoen/vmc_tracker/run_vmc_devices.sh
+guoen@guoen:~/vmc_tracker/SlimeVR-Server-main$ env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u all_proxy   ./gradlew :server:desktop:run --no-daemon
+guoen@guoen:~/vmc_tracker/SlimeVR-Server-main$ ros2 launch foxglove_bridge foxglove_bridge_launch.xml
+guoen@guoen:~$ ros2 topic pub --once /slimevr/teleop_cmd std_msgs/msg/String "{data: home}"
+guoen@guoen:~/vmc_tracker/SlimeVR-Server-main$ pnpm gui
+终端
+guoen@guoen:~$ /home/guoen/vmc_tracker/run_vmc_real.sh hw_speed_ratio:=100 hw_acc_ratio:=100
+guoen@guoen:~/vmc_tracker$ ./record_bag.sh 
+终端
+ros2 launch tianji_robot_description rviz_display.launch.py use_gui:=false
+guoen@guoen:~$ python3 /home/guoen/vmc_tracker/vmc_receiver.py
+guoen@guoen:~$ ./test_record.sh 
+

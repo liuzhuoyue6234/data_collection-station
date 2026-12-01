@@ -1,0 +1,23 @@
+name: glove
+class: GloveModule
+description: 手套遥操和两只灵巧手的启停（Linker 驱动 + 手套遥操脚本 + 手的可视化），标定文件检查，手套探测，手套标定向导，掉线监测。
+depends_on: [ros_gateway]
+interlock:
+  glove.calib_files_ok: 两只手的标定文件存在且通过检查
+  glove.not_calibrating: 当前不在手套标定流程中
+events:
+  glove.dropout: glove_teleop 运行中某只手套掉线（/glove/<通道>/status）
+  glove.recovered: 掉线的手套恢复，带 duration_s
+  glove.calibrated: 手套标定已保存
+actions:
+  glove.start: 按顺序启动 Linker 驱动 → 探测手套 → 手套遥操 → 手的可视化（单只手套在线即可遥操该侧，不要求两只都连）
+  glove.stop: 先停手套遥操（手保持当前姿态），再停 Linker 驱动
+  glove.check_calib: 检查两份标定文件
+  glove.probe: 探测手套 1 s（UDP 看两个 dev_id 是否在发包；UART 看两个串口是否有合法帧）
+  glove.set_transport: 切换手套连接方式 udp / uart（遥操运行中不能切）
+  glove.calibrate: 开始手套标定向导。hands=[inspire, linker]（默认两只），thumb=是否加拇指精细四步。要求机械臂 STOP
+  glove.calib_retry: 向导停在没保持住的步骤上时，重做这一步
+  glove.calib_redo: 预览阶段从第一步重新采集
+  glove.calib_gesture: 预览阶段确认一个验证手势 gesture=fist/open/fingers/pinch，ok=true/false
+  glove.calib_confirm: 确认保存（检查有错误时拒绝）：旧文件加时间戳备份 → 写新文件 → 恢复手套遥操
+  glove.calib_abort: 中止，标定文件不改，恢复手套遥操

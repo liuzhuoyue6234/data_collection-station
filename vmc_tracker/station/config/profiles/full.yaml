@@ -1,0 +1,12 @@
+# 全量：展示 + 三路深度（compressedDepth 及内参、外参）+ 雷达原始包。训练数据，信息最全，体积最大。
+label: 全量
+description: 在「展示」基础上加三路深度和雷达原始包（rslidar_packets，可离线重放成点云）。
+extends: showcase
+
+streams:
+  - head_camera.depth
+  - left_wrist_camera.depth
+  - right_wrist_camera.depth
+  - lidar.packets
+
+topics: []

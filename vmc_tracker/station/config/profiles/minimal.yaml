@@ -1,0 +1,30 @@
+# 调试：机械臂、动捕、手和手套，不录图像和点云。调 IK、调手套映射用。
+label: 调试（最小）
+description: 机械臂、动捕、手和手套话题，以及 TF 和模型；不录图像和点云。
+
+streams:
+  - arms.joints
+  - arms.command
+  - arms.enabled
+  - mocap.bones
+  - mocap.ik
+  - mocap.events
+  - mocap.diag
+  - inspire_hand.command
+  - linker_hand.command
+  - linker_hand.state
+  - linker_hand.info
+  - gloves.left
+  - gloves.right
+
+topics:
+  - /tf
+  - /tf_static
+  - /robot_description
+  - /inspire_hand/joint_states
+  - /linker_hand/joint_states
+  - /inspire_hand/joint_states_source
+  - /linker_hand/joint_states_source
+  - /slimevr/skeleton/markers
+  - /station/compare/markers
+  - /rosout

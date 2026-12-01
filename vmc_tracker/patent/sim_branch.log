@@ -1,0 +1,57 @@
+[ERROR] [1794204472.067271844] [rosbag2_storage]: Could not open '/home/guoen/vmc_tracker/slimevr_200143' with 'mcap'. Error: No such file or directory
+[ERROR] [1794204472.067295606] [rosbag2_storage]: Could not load/open plugin with storage id: 'mcap'
+[INFO] [1794204472.067298947] [rosbag2_storage]: Available storage plugins: 'sqlite3', 'mcap', 
+source: /home/guoen/vmc_tracker/vmc_receiver.py
+Left cycle side>up>fwd>down x3 [home]      cmd err max   169 mm  >5cm 4.98 s  raw err max   169 mm  flips 0  J1 travel 1054° (near side 64°)  solve p99 0.3 ms
+Left cycle side>up>fwd>down x3 [q2>0]      cmd err max   169 mm  >5cm 5.27 s  raw err max   169 mm  flips 1 @0.00s q2 +15->-16  J1 travel 1234° (near side 244°)  solve p99 0.3 ms
+Left cycle side>up>fwd>down x3 [q2<0]      cmd err max   169 mm  >5cm 4.98 s  raw err max   169 mm  flips 0  J1 travel 1054° (near side 64°)  solve p99 0.3 ms
+Left fwd>down [home]                       cmd err max    47 mm  >5cm 0.00 s  raw err max     0 mm  flips 0  J1 travel 87° (near side 0°)  solve p99 0.2 ms
+Left fwd>down [q2>0]                       cmd err max    47 mm  >5cm 0.00 s  raw err max     0 mm  flips 0  J1 travel 87° (near side 0°)  solve p99 0.4 ms
+Left fwd>down [q2<0]                       cmd err max    47 mm  >5cm 0.00 s  raw err max     0 mm  flips 0  J1 travel 87° (near side 0°)  solve p99 0.2 ms
+Left up>fwd>down [home]                    cmd err max    46 mm  >5cm 0.00 s  raw err max     0 mm  flips 0  J1 travel 177° (near side 0°)  solve p99 0.2 ms
+Left up>fwd>down [q2>0]                    cmd err max   812 mm  >5cm 0.53 s  raw err max    32 mm  flips 1 @1.44s q2 +90->-89  J1 travel 297° (near side 39°)  solve p99 0.4 ms
+Left up>fwd>down [q2<0]                    cmd err max    46 mm  >5cm 0.00 s  raw err max     0 mm  flips 0  J1 travel 177° (near side 0°)  solve p99 0.2 ms
+Left up>down(via fwd 45) [home]            cmd err max    29 mm  >5cm 0.00 s  raw err max     0 mm  flips 0  J1 travel 177° (near side 0°)  solve p99 0.2 ms
+Left up>down(via fwd 45) [q2>0]            cmd err max   805 mm  >5cm 0.35 s  raw err max    31 mm  flips 1 @2.50s q2 +89->-89  J1 travel 316° (near side 40°)  solve p99 0.4 ms
+Left up>down(via fwd 45) [q2<0]            cmd err max    29 mm  >5cm 0.00 s  raw err max     0 mm  flips 0  J1 travel 177° (near side 0°)  solve p99 0.2 ms
+Left fwd_up>down [home]                    cmd err max    48 mm  >5cm 0.00 s  raw err max     0 mm  flips 0  J1 travel 135° (near side 0°)  solve p99 0.2 ms
+Left fwd_up>down [q2>0]                    cmd err max   772 mm  >5cm 0.36 s  raw err max    27 mm  flips 1 @0.83s q2 +84->-84  J1 travel 246° (near side 41°)  solve p99 0.4 ms
+Left fwd_up>down [q2<0]                    cmd err max    48 mm  >5cm 0.00 s  raw err max     0 mm  flips 0  J1 travel 135° (near side 0°)  solve p99 0.2 ms
+Left down>fwd>up>fwd>down [home]           cmd err max    47 mm  >5cm 0.00 s  raw err max     0 mm  flips 0  J1 travel 348° (near side 0°)  solve p99 0.2 ms
+Left down>fwd>up>fwd>down [q2>0]           cmd err max   824 mm  >5cm 0.52 s  raw err max    27 mm  flips 1 @1.43s q2 +90->-90  J1 travel 470° (near side 39°)  solve p99 0.3 ms
+Left down>fwd>up>fwd>down [q2<0]           cmd err max    47 mm  >5cm 0.00 s  raw err max     0 mm  flips 0  J1 travel 348° (near side 0°)  solve p99 0.2 ms
+Left side>fwd>down [home]                  cmd err max    46 mm  >5cm 0.00 s  raw err max     0 mm  flips 0  J1 travel 106° (near side 19°)  solve p99 0.3 ms
+Left side>fwd>down [q2>0]                  cmd err max   123 mm  >5cm 0.19 s  raw err max     0 mm  flips 1 @0.00s q2 +13->-11  J1 travel 249° (near side 161°)  solve p99 0.3 ms
+Left side>fwd>down [q2<0]                  cmd err max    46 mm  >5cm 0.00 s  raw err max     0 mm  flips 0  J1 travel 106° (near side 19°)  solve p99 0.3 ms
+Left side>down [home]                      cmd err max    28 mm  >5cm 0.00 s  raw err max     0 mm  flips 0  J1 travel 109° (near side 80°)  solve p99 0.3 ms
+Left side>down [q2>0]                      cmd err max   123 mm  >5cm 0.19 s  raw err max     0 mm  flips 1 @0.00s q2 +13->-11  J1 travel 252° (near side 223°)  solve p99 0.3 ms
+Left side>down [q2<0]                      cmd err max    28 mm  >5cm 0.00 s  raw err max     0 mm  flips 0  J1 travel 109° (near side 80°)  solve p99 0.3 ms
+Left side_down>fwd_down>down [home]        cmd err max    32 mm  >5cm 0.00 s  raw err max     0 mm  flips 0  J1 travel 78° (near side 0°)  solve p99 0.2 ms
+Left side_down>fwd_down>down [q2>0]        cmd err max    32 mm  >5cm 0.00 s  raw err max     0 mm  flips 0  J1 travel 78° (near side 0°)  solve p99 0.4 ms
+Left side_down>fwd_down>down [q2<0]        cmd err max    32 mm  >5cm 0.00 s  raw err max     0 mm  flips 0  J1 travel 78° (near side 0°)  solve p99 0.2 ms
+Left down>side>up>fwd>down [home]          cmd err max    46 mm  >5cm 0.00 s  raw err max     0 mm  flips 0  J1 travel 355° (near side 114°)  solve p99 0.3 ms
+Left down>side>up>fwd>down [q2>0]          cmd err max   215 mm  >5cm 0.25 s  raw err max     0 mm  flips 1 @1.93s q2 +18->-17  J1 travel 453° (near side 170°)  solve p99 0.3 ms
+Left down>side>up>fwd>down [q2<0]          cmd err max    46 mm  >5cm 0.00 s  raw err max     0 mm  flips 0  J1 travel 355° (near side 114°)  solve p99 0.3 ms
+Left cycle x3 side=exact                   cmd err max   183 mm  >5cm 6.34 s  raw err max   170 mm  flips 0  J1 travel 1069° (near side 163°)  solve p99 0.3 ms
+Left rev cycle x3 side=exact               cmd err max   180 mm  >5cm 6.37 s  raw err max   170 mm  flips 0  J1 travel 1069° (near side 162°)  solve p99 0.3 ms
+Left cycle x3 side=up10                    cmd err max   182 mm  >5cm 6.28 s  raw err max   169 mm  flips 0  J1 travel 1053° (near side 137°)  solve p99 0.3 ms
+Left rev cycle x3 side=up10                cmd err max   181 mm  >5cm 6.42 s  raw err max   170 mm  flips 0  J1 travel 1080° (near side 181°)  solve p99 0.3 ms
+Left cycle x3 side=down10                  cmd err max   184 mm  >5cm 6.51 s  raw err max   170 mm  flips 0  J1 travel 1070° (near side 170°)  solve p99 0.3 ms
+Left rev cycle x3 side=down10              cmd err max   179 mm  >5cm 6.38 s  raw err max   170 mm  flips 0  J1 travel 1043° (near side 127°)  solve p99 0.3 ms
+Left cycle x3 side=fwd10                   cmd err max   177 mm  >5cm 6.36 s  raw err max   170 mm  flips 0  J1 travel 1065° (near side 37°)  solve p99 0.3 ms
+Left rev cycle x3 side=fwd10               cmd err max   177 mm  >5cm 6.40 s  raw err max   170 mm  flips 0  J1 travel 1065° (near side 38°)  solve p99 0.3 ms
+Left cycle x3 side=back10                  cmd err max   218 mm  >5cm 4.80 s  raw err max   170 mm  flips 0  J1 travel 1079° (near side 266°)  solve p99 0.3 ms
+Left rev cycle x3 side=back10              cmd err max   216 mm  >5cm 4.84 s  raw err max   170 mm  flips 0  J1 travel 1079° (near side 266°)  solve p99 0.3 ms
+Traceback (most recent call last):
+  File "/home/guoen/vmc_tracker/analysis/sim_branch.py", line 312, in <module>
+    main()
+  File "/home/guoen/vmc_tracker/analysis/sim_branch.py", line 307, in main
+    summarize(f"{side} bag 0-20s [{tag}]", run_bag(side, br))
+                                           ^^^^^^^^^^^^^^^^^
+  File "/home/guoen/vmc_tracker/analysis/sim_branch.py", line 286, in run_bag
+    dirs = [(t, unit(E - S), unit(W - E)) for t, E, W in bag_samples(side)]
+                                                         ^^^^^^^^^^^^^^^^^
+  File "/home/guoen/vmc_tracker/analysis/sim_branch.py", line 258, in bag_samples
+    r.open(StorageOptions(uri=bag, storage_id="mcap"), ConverterOptions("cdr", "cdr"))
+RuntimeError: No storage could be initialized for the input URI: /home/guoen/vmc_tracker/slimevr_200143
+EXIT 1

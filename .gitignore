@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node
+node_modules/
+.pnpm-store/
+
+# Build / ROS2
+.gradle/
+.kotlin/
+build/
+dist/
+target/
+out/production/
+install/
+log/
+
+# Runtime / recordings
+*.db3
+vmc_tracker/station/data/
+vmc_tracker/station/logs/
+vmc_tracker/analysis/nrf_rx_runs/
+vmc_2*/
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store

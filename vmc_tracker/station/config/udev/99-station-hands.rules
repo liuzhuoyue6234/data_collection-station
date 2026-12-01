@@ -1,0 +1,14 @@
+# station 灵巧手串口固定名（STATION_DESIGN.md 8.2）。安装：sudo station/config/udev/install.sh
+#
+# 两只手的 USB 转串口都是 CH340（1a86:7523），没有序列号，只能按物理 USB 口绑定。
+# 2026-11-19 实测（主板口位以当日开机枚举为准）：
+#   灵心巧手 Linker  ttyUSB0  USB 口 1-2      （主板口；口 1-4 现为 SlimeNRF）
+#   因时手 Inspire   ttyUSB1  USB 口 1-3.4   （经 Genesys 05e3:0610 Hub 的第 4 口；Hub 插在主板 1-3）
+# 换了 USB 口（或 Hub 换了主板口）就要改下面的 ID_PATH。查当前路径：
+#   udevadm info -q property -n /dev/ttyUSBx | grep ID_PATH=
+# 或看 station 自检里的「串口清单」。
+#
+# 手套串口（UART 模式的 /dev/glove_left、/dev/glove_right）还没接，接好后照同样格式补。
+
+SUBSYSTEM=="tty", ENV{ID_VENDOR_ID}=="1a86", ENV{ID_MODEL_ID}=="7523", ENV{ID_PATH}=="pci-0000:00:14.0-usb-0:2:1.0", SYMLINK+="hand_linker", GROUP="dialout", MODE="0660"
+SUBSYSTEM=="tty", ENV{ID_VENDOR_ID}=="1a86", ENV{ID_MODEL_ID}=="7523", ENV{ID_PATH}=="pci-0000:00:14.0-usb-0:1.4:1.0", SYMLINK+="hand_inspire", GROUP="dialout", MODE="0660"

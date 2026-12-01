@@ -1,0 +1,11 @@
+# 忽略 ROS 2 编译与缓存目录
+build/
+install/
+log/
+
+# 忽略 Python 缓存
+__pycache__/
+*.py[cod]
+
+# 忽略临时标定文件
+*.json
